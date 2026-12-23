@@ -1,0 +1,159 @@
+diff --git a/src/models/mistral5/kernels/tp_ops.cu b/src/models/mistral5/kernels/tp_ops.cu
+index 416089748..ab808d745 100644
+--- a/src/models/mistral5/kernels/tp_ops.cu
++++ b/src/models/mistral5/kernels/tp_ops.cu
+@@ -18,6 +18,7 @@
+ #include "basalt/kernels/tp_sync.cuh"
+ #include "q8_1_put.cuh"
+ 
++#include <cstdlib>
+ #include <cuda_bf16.h>
+ #include <cuda_runtime.h>
+ 
+@@ -804,7 +805,9 @@ void launch_ar_step(const TpStepArgs& a, const SyncArgs& sa, int rows, bool p2p,
+         else if (!u2) bk::launch_pdl(tp_ar_stream_step_kernel<w, true, false, false>, g, b, 0, cs, a, sa);
+         else bk::launch_pdl(tp_ar_stream_step_kernel<w, true, false, true>, g, b, 0, cs, a, sa);
+     };
+-    if (p2p) go(std::integral_constant<int, kWireBF16>{});
++    // LOCAL EXPERIMENT (not upstream): BASALT_TP_HOST_BF16=1 sends the P2P wire's BF16 over the host link too
++    static const bool host_bf16 = [] { const char* v = std::getenv("BASALT_TP_HOST_BF16"); return v && *v == '1'; }();
++    if (p2p || host_bf16) go(std::integral_constant<int, kWireBF16>{});
+     else go(std::integral_constant<int, kWireF32>{});
+ }
+ }  // namespace
+diff --git a/src/models/mistral5/prompt_tp2.cpp b/src/models/mistral5/prompt_tp2.cpp
+index 9dab31264..86ee8509a 100644
+--- a/src/models/mistral5/prompt_tp2.cpp
++++ b/src/models/mistral5/prompt_tp2.cpp
+@@ -155,6 +155,7 @@ bool TpPromptPath::begin(int rows, bool& windows, std::string& err) {
+     };
+ 
+     // Exact disjoint 50/50 staging count per rank: resident experts stay on their GPU, CPU experts balance to 256/256.
++    const int cold1 = tp_cold_target_r1(NE);   // local experiment: rank 1's share on a slow link
+     auto most_off_pair = [&](int& m0, int& m1) {
+         m0 = m1 = 0;
+         for (int l = 0; l < NL; ++l) {
+@@ -165,7 +166,7 @@ bool TpPromptPath::begin(int rows, bool& windows, std::string& err) {
+             }
+             for (int e = 0; e < NE; ++e) {
+                 if (ex->resident_dev(0, l, e) || ex->resident_dev(1, l, e)) continue;
+-                if (c0 <= c1) { ++c0; ++st0; }
++                if (tp_cold_rank(c0, c1, cold1, NE) == 0) { ++c0; ++st0; }
+                 else          { ++c1; ++st1; }
+             }
+             m0 = std::max(m0, st0);
+@@ -343,7 +344,7 @@ bool TpPromptPath::begin(int rows, bool& windows, std::string& err) {
+         // Pass 2: balance remaining RAM experts across R0 and R1 (exact 256/256 total when both <= 256 resident).
+         for (int e = 0; e < NE; ++e) {
+             if (ex->resident_dev(0, l, e) || ex->resident_dev(1, l, e)) continue;
+-            const int r = (c0 <= c1) ? 0 : 1;
++            const int r = tp_cold_rank(c0, c1, cold1, NE);
+             int& kr = (r == 0) ? k0 : k1;
+             if (r == 0) ++c0; else ++c1;
+             const uint8_t* hb = ex->host_blob(l, e);
+diff --git a/src/models/mistral5/session_prompt.cpp b/src/models/mistral5/session_prompt.cpp
+index 9f7a6a982..69be5a8d9 100644
+--- a/src/models/mistral5/session_prompt.cpp
++++ b/src/models/mistral5/session_prompt.cpp
+@@ -8,6 +8,7 @@
+ #include "models/mistral5/pass_plan.hpp"
+ #include "models/mistral5/prompt.hpp"
+ 
++#include <cstdlib>
+ #include <algorithm>
+ #include <cstring>
+ 
+@@ -115,7 +116,8 @@ bool Session::prompt_end(std::string& err) { return m_.tp2() ? tp_prompt_->end(e
+ // The rows from which a read runs as a chunk rather than windows: a chunk copies in every expert the card lacks (about
+ // a second when most are off it, the time of some 300 rows in windows), so with experts off the card from kCopiedFrom.
+ int Session::chunk_from() const {
+-    constexpr int kCopiedFrom = 320;
++    // LOCAL EXPERIMENT (not upstream): BASALT_CHUNK_FROM raises it for a card on a slow link
++    static const int kCopiedFrom = [] { const char* v = std::getenv("BASALT_CHUNK_FROM"); return v && *v ? std::max(32, std::atoi(v)) : 320; }();
+     return m_.experts_off() ? kCopiedFrom : 2 * kRows;
+ }
+ 
+diff --git a/src/models/mistral5/tp_experts.cpp b/src/models/mistral5/tp_experts.cpp
+index aa0d63db8..6a41f5d2b 100644
+--- a/src/models/mistral5/tp_experts.cpp
++++ b/src/models/mistral5/tp_experts.cpp
+@@ -3,6 +3,8 @@
+ 
+ #include "basalt/core/ram_load.hpp"
+ #include "basalt/platform/memory.hpp"
++#include <algorithm>
++#include <cstdlib>
+ #include <iterator>
+ 
+ namespace basalt::models::mistral5 {
+@@ -50,8 +52,22 @@ TpSlotSplit tp_split_slots(const int64_t avail[2], int n_moe, int n_expert, int
+     return sp;
+ }
+ 
++int tp_cold_target_r1(int n_expert) {
++    const char* v = std::getenv("BASALT_TP_COLD_R1");
++    return v && *v ? std::clamp(std::atoi(v), 0, n_expert) : n_expert / 2;
++}
++
++bool tp_promote_r1() {
++    static const bool on = [] { const char* v = std::getenv("BASALT_TP_PROMOTE_R1"); return !(v && *v == '0'); }();
++    return on;
++}
++
+ TpExpertStore::TpExpertStore() : impl_(std::make_unique<Impl>()) {}
+-TpExpertStore::~TpExpertStore() = default;
++TpExpertStore::~TpExpertStore() {
++    if (impl_ && impl_->lookups > 0)
++        basalt::log::info("basalt mistral5", "TENSOR final: %lld lookups, %lld on the cards, %lld on the CPU; promoted %lld to rank 0, %lld to rank 1",
++                          (long long) impl_->lookups, (long long) impl_->hits, (long long) impl_->offloaded, (long long) impl_->promoted[0], (long long) impl_->promoted[1]);
++}
+ 
+ bool TpExpertStore::open(const Config& cfg, TpWorker& worker, core::LoadPlan& reads, std::string& err) {
+     Impl& p = *impl_;
+diff --git a/src/models/mistral5/tp_experts.hpp b/src/models/mistral5/tp_experts.hpp
+index 2dd8f96b4..4c87acf56 100644
+--- a/src/models/mistral5/tp_experts.hpp
++++ b/src/models/mistral5/tp_experts.hpp
+@@ -177,4 +177,15 @@ std::vector<float> tp_layer_slot_weights(int n_layers);
+ /// tables and the window's choice log.
+ uint64_t tp_cache_side_bytes(uint64_t floor, uint64_t ram_total, int n_layers, int n_expert, int pairs);
+ 
++/// LOCAL EXPERIMENT (not upstream): two cards on unequal links.
++/// BASALT_TP_COLD_R1: how many of a layer's experts rank 1 should compute in a prompt, its resident ones included
++/// (default half: the upstream 256/256). Its resident experts always stay on it.
++/// BASALT_TP_PROMOTE_R1=0: a decode promotion never replaces an expert on rank 1 (its empty slots still fill).
++int tp_cold_target_r1(int n_expert);
++bool tp_promote_r1();
++/// The card taking the next cold expert, with c0 / c1 given to each so far.
++inline int tp_cold_rank(int c0, int c1, int target1, int n_expert) {
++    return (int64_t) c0 * target1 <= (int64_t) c1 * (n_expert - target1) ? 0 : 1;
++}
++
+ }  // namespace basalt::models::mistral5
+diff --git a/src/models/mistral5/tp_experts_impl.hpp b/src/models/mistral5/tp_experts_impl.hpp
+index 2dd12aba8..d48f10d81 100644
+--- a/src/models/mistral5/tp_experts_impl.hpp
++++ b/src/models/mistral5/tp_experts_impl.hpp
+@@ -343,6 +343,7 @@ struct TpExpertStore::Impl {
+         uint64_t vt[2];
+         bool em[2] = {false, false}, has[2];
+         for (int r = 0; r < 2; ++r) has[r] = (int) pending[r].size() < max_per_card && victim(r, l, pass0, vs[r], vl[r], vt[r], em[r]);
++        if (has[1] && !em[1] && !tp_promote_r1()) has[1] = false;   // local experiment: spare rank 1's slow link
+         if (!has[0] && !has[1]) return false;
+         int r = has[0] ? 0 : 1;
+         if (has[0] && has[1]) r = em[0] != em[1] ? (em[0] ? 0 : 1) : (core::policy::yields_before(vl[0], vt[0], vl[1], vt[1]) ? 0 : 1);
+@@ -350,11 +351,14 @@ struct TpExpertStore::Impl {
+         if (!em[r]) evict(l, slot_exp[r][(size_t) vs[r]]);
+         assign(l, e, r, vs[r]);
+         pending[r].push_back(Copy{vs[r], l, host_blob(l, e), blob_bytes(l)});
++        ++promoted[r];
+         return true;
+     }
+ 
+     // One closed window's kept rows through the counts: deduplicated per layer (matching ExpertTier::lookup/promote so
+     // an expert seen on 2 rows of the same window does not immediately thrash a profile-seeded resident).
++    int64_t promoted[2] = {0, 0};   // local experiment: counted for the log line at the end
++
+     void learn_one(int b) {
+         const int rows = log_rows[b];
+         int kept_n = 0;

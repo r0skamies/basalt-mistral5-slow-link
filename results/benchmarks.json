@@ -1,0 +1,63 @@
+{
+ "setup": "patched, share 112, context 147456",
+ "effort": "high",
+ "max_output_tokens": 131072,
+ "sampling": "defaults stored in the model file",
+ "seed": "5000 + question number",
+ "requests_at_once": 1,
+ "settings_frozen_before_first_question": true,
+ "reference": "https://github.com/ErwanLorteau/mistral-5-nano-benchmarks, commit ebf4243ef098e2f52b60339eb70572f80584ddcd (prompts, answer extraction and scoring)",
+ "gpqa_diamond": {
+  "source": "https://github.com/idavidrein/gpqa, commit 56686c06f5e19865c153de0fdb11be3890014df7",
+  "questions": 198,
+  "right": 182,
+  "score_pct": 91.9,
+  "ci95_pct": [
+   87.3,
+   95.0
+  ],
+  "cut_off": 0,
+  "no_answer": 0,
+  "technical_repeats": 0,
+  "answering_hours": 2.02,
+  "output_tokens": {
+   "mean": 6362,
+   "median": 2518,
+   "longest": 98452
+  },
+  "published_score_pct": 90.9
+ },
+ "livecodebench_v6": {
+  "source": "livecodebench/code_generation_lite, revision 0fe84c3912ea0c4d4a78037083943e8f0c4dd505, test6.jsonl",
+  "contest_dates": "2025-01-04 to 2025-04-06",
+  "difficulty": {
+   "easy": 43,
+   "medium": 52,
+   "hard": 80
+  },
+  "questions": 175,
+  "right": 163,
+  "score_pct": 93.1,
+  "ci95_pct": [
+   88.4,
+   96.0
+  ],
+  "cut_off": 0,
+  "no_answer": 0,
+  "technical_repeats": 0,
+  "answering_hours": 4.21,
+  "output_tokens": {
+   "mean": 14410,
+   "median": 5336,
+   "longest": 100103
+  },
+  "published_score_pct": 92.0,
+  "published_used_same_questions": true,
+  "judge_check": {
+   "published_answers_judged_again": 175,
+   "same_verdict": 174,
+   "right_when_published": 161,
+   "right_here": 162
+  }
+ }
+}

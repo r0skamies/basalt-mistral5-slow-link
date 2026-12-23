@@ -1,0 +1,572 @@
+[
+ {
+  "setup": "official-two-cards",
+  "round": 1,
+  "engine_version": "0.10.0",
+  "commit": "bba3adc26e",
+  "build_type": "Release",
+  "cuda_toolkit": "13.5.37",
+  "driver": "620.85.02",
+  "cuda_driver": "13.5",
+  "power_limit": "150 W",
+  "repetitions": 1,
+  "seed": "1",
+  "gpus": [
+   {
+    "name": "NVIDIA GeForce RTX 5060 Ti",
+    "power_limit_w": 150
+   },
+   {
+    "name": "NVIDIA GeForce RTX 5060 Ti",
+    "power_limit_w": 150
+   }
+  ],
+  "free_ram_mib": {
+   "at_start": 56356,
+   "lowest": 5454
+  },
+  "vram_peak_mib": {
+   "x2_card": 15342,
+   "x8_card": 15394
+  },
+  "results": [
+   {
+    "test": "tg conv",
+    "tok_s": 104.407,
+    "tokens": 1200,
+    "decode_ms": 11493.5,
+    "drafted": 1147,
+    "accepted": 561,
+    "acceptance_pct": 48.9102,
+    "tokens_per_pass": 1.87793,
+    "mean_draft_len": 1.79219,
+    "finish": "length",
+    "hit_pct": 93.5494,
+    "sm_mhz_after": 3142,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "tg struct",
+    "tok_s": 376.282,
+    "tokens": 7450,
+    "decode_ms": 19799,
+    "drafted": 7176,
+    "accepted": 7022,
+    "acceptance_pct": 97.854,
+    "tokens_per_pass": 17.4065,
+    "mean_draft_len": 16.7273,
+    "finish": "stop",
+    "hit_pct": 97.8563,
+    "sm_mhz_after": 3127,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "tg prose",
+    "tok_s": 114.093,
+    "tokens": 1200,
+    "decode_ms": 10517.7,
+    "drafted": 963,
+    "accepted": 502,
+    "acceptance_pct": 52.1288,
+    "tokens_per_pass": 1.7192,
+    "mean_draft_len": 1.37571,
+    "finish": "length",
+    "hit_pct": 93.4695,
+    "sm_mhz_after": 3135,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "pp3072",
+    "depth_tokens": 3072,
+    "prompt_tokens": 2811,
+    "reused_tokens": 0,
+    "prompt_ms": 9947,
+    "first_token_s": 11.0889,
+    "wall_tok_s": 253.497,
+    "engine_tok_s": 282.598,
+    "sm_mhz_after": 3187,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "pp16384",
+    "depth_tokens": 16384,
+    "prompt_tokens": 14856,
+    "reused_tokens": 0,
+    "prompt_ms": 19700,
+    "first_token_s": 22.5687,
+    "wall_tok_s": 658.258,
+    "engine_tok_s": 754.112,
+    "sm_mhz_after": 2977,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "pp65536",
+    "depth_tokens": 65536,
+    "prompt_tokens": 59331,
+    "reused_tokens": 0,
+    "prompt_ms": 51096,
+    "first_token_s": 55.1507,
+    "wall_tok_s": 1075.8,
+    "engine_tok_s": 1161.17,
+    "sm_mhz_after": 2610,
+    "mem_mhz_after": 16001
+   }
+  ]
+ },
+ {
+  "setup": "official-two-cards",
+  "round": 2,
+  "engine_version": "0.10.0",
+  "commit": "bba3adc26e",
+  "build_type": "Release",
+  "cuda_toolkit": "13.5.37",
+  "driver": "620.85.02",
+  "cuda_driver": "13.5",
+  "power_limit": "150 W",
+  "repetitions": 1,
+  "seed": "1",
+  "gpus": [
+   {
+    "name": "NVIDIA GeForce RTX 5060 Ti",
+    "power_limit_w": 150
+   },
+   {
+    "name": "NVIDIA GeForce RTX 5060 Ti",
+    "power_limit_w": 150
+   }
+  ],
+  "free_ram_mib": {
+   "at_start": 57289,
+   "lowest": 5968
+  },
+  "vram_peak_mib": {
+   "x2_card": 15342,
+   "x8_card": 15329
+  },
+  "results": [
+   {
+    "test": "tg conv",
+    "tok_s": 103.301,
+    "tokens": 1200,
+    "decode_ms": 11616.5,
+    "drafted": 1150,
+    "accepted": 570,
+    "acceptance_pct": 49.5652,
+    "tokens_per_pass": 1.90476,
+    "mean_draft_len": 1.8225,
+    "finish": "length",
+    "hit_pct": 93.2906,
+    "sm_mhz_after": 3135,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "tg struct",
+    "tok_s": 378.182,
+    "tokens": 7450,
+    "decode_ms": 19699.5,
+    "drafted": 7220,
+    "accepted": 7026,
+    "acceptance_pct": 97.313,
+    "tokens_per_pass": 17.5708,
+    "mean_draft_len": 16.9882,
+    "finish": "stop",
+    "hit_pct": 97.9174,
+    "sm_mhz_after": 3120,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "tg prose",
+    "tok_s": 116.732,
+    "tokens": 1200,
+    "decode_ms": 10280,
+    "drafted": 1029,
+    "accepted": 520,
+    "acceptance_pct": 50.5345,
+    "tokens_per_pass": 1.76471,
+    "mean_draft_len": 1.51324,
+    "finish": "length",
+    "hit_pct": 93.1271,
+    "sm_mhz_after": 3135,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "pp3072",
+    "depth_tokens": 3072,
+    "prompt_tokens": 2811,
+    "reused_tokens": 0,
+    "prompt_ms": 9939,
+    "first_token_s": 11.0802,
+    "wall_tok_s": 253.695,
+    "engine_tok_s": 282.825,
+    "sm_mhz_after": 3187,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "pp16384",
+    "depth_tokens": 16384,
+    "prompt_tokens": 14856,
+    "reused_tokens": 0,
+    "prompt_ms": 19704,
+    "first_token_s": 22.5703,
+    "wall_tok_s": 658.211,
+    "engine_tok_s": 753.959,
+    "sm_mhz_after": 2985,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "pp65536",
+    "depth_tokens": 65536,
+    "prompt_tokens": 59331,
+    "reused_tokens": 0,
+    "prompt_ms": 51048,
+    "first_token_s": 55.1058,
+    "wall_tok_s": 1076.68,
+    "engine_tok_s": 1162.26,
+    "sm_mhz_after": 2625,
+    "mem_mhz_after": 16001
+   }
+  ]
+ },
+ {
+  "setup": "official-two-cards",
+  "round": 3,
+  "engine_version": "0.10.0",
+  "commit": "bba3adc26e",
+  "build_type": "Release",
+  "cuda_toolkit": "13.5.37",
+  "driver": "620.85.02",
+  "cuda_driver": "13.5",
+  "power_limit": "150 W",
+  "repetitions": 1,
+  "seed": "1",
+  "gpus": [
+   {
+    "name": "NVIDIA GeForce RTX 5060 Ti",
+    "power_limit_w": 150
+   },
+   {
+    "name": "NVIDIA GeForce RTX 5060 Ti",
+    "power_limit_w": 150
+   }
+  ],
+  "free_ram_mib": {
+   "at_start": 56972,
+   "lowest": 5773
+  },
+  "vram_peak_mib": {
+   "x2_card": 15342,
+   "x8_card": 15377
+  },
+  "results": [
+   {
+    "test": "tg conv",
+    "tok_s": 106.952,
+    "tokens": 1200,
+    "decode_ms": 11220,
+    "drafted": 1117,
+    "accepted": 580,
+    "acceptance_pct": 51.9248,
+    "tokens_per_pass": 1.93548,
+    "mean_draft_len": 1.79871,
+    "finish": "length",
+    "hit_pct": 93.5506,
+    "sm_mhz_after": 3142,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "tg struct",
+    "tok_s": 377.695,
+    "tokens": 7448,
+    "decode_ms": 19719.6,
+    "drafted": 7146,
+    "accepted": 7012,
+    "acceptance_pct": 98.1248,
+    "tokens_per_pass": 17.0826,
+    "mean_draft_len": 16.3524,
+    "finish": "stop",
+    "hit_pct": 97.857,
+    "sm_mhz_after": 3120,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "tg prose",
+    "tok_s": 119.487,
+    "tokens": 1200,
+    "decode_ms": 10042.9,
+    "drafted": 991,
+    "accepted": 529,
+    "acceptance_pct": 53.3804,
+    "tokens_per_pass": 1.78838,
+    "mean_draft_len": 1.4769,
+    "finish": "length",
+    "hit_pct": 93.2389,
+    "sm_mhz_after": 3142,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "pp3072",
+    "depth_tokens": 3072,
+    "prompt_tokens": 2811,
+    "reused_tokens": 0,
+    "prompt_ms": 9885,
+    "first_token_s": 11.0192,
+    "wall_tok_s": 255.1,
+    "engine_tok_s": 284.37,
+    "sm_mhz_after": 3187,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "pp16384",
+    "depth_tokens": 16384,
+    "prompt_tokens": 14856,
+    "reused_tokens": 0,
+    "prompt_ms": 19587,
+    "first_token_s": 22.4368,
+    "wall_tok_s": 662.127,
+    "engine_tok_s": 758.462,
+    "sm_mhz_after": 3157,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "pp65536",
+    "depth_tokens": 65536,
+    "prompt_tokens": 59331,
+    "reused_tokens": 0,
+    "prompt_ms": 50890,
+    "first_token_s": 54.9098,
+    "wall_tok_s": 1080.52,
+    "engine_tok_s": 1165.87,
+    "sm_mhz_after": 2595,
+    "mem_mhz_after": 16001
+   }
+  ]
+ },
+ {
+  "setup": "official-two-cards",
+  "round": 4,
+  "engine_version": "0.10.0",
+  "commit": "bba3adc26e",
+  "build_type": "Release",
+  "cuda_toolkit": "13.5.37",
+  "driver": "620.85.02",
+  "cuda_driver": "13.5",
+  "power_limit": "150 W",
+  "repetitions": 1,
+  "seed": "1",
+  "gpus": [
+   {
+    "name": "NVIDIA GeForce RTX 5060 Ti",
+    "power_limit_w": 150
+   },
+   {
+    "name": "NVIDIA GeForce RTX 5060 Ti",
+    "power_limit_w": 150
+   }
+  ],
+  "free_ram_mib": {
+   "at_start": 55940,
+   "lowest": 5390
+  },
+  "vram_peak_mib": {
+   "x2_card": 15340,
+   "x8_card": 15377
+  },
+  "results": [
+   {
+    "test": "tg conv",
+    "tok_s": 103.357,
+    "tokens": 1200,
+    "decode_ms": 11610.2,
+    "drafted": 1145,
+    "accepted": 571,
+    "acceptance_pct": 49.869,
+    "tokens_per_pass": 1.90779,
+    "mean_draft_len": 1.81458,
+    "finish": "length",
+    "hit_pct": 93.7146,
+    "sm_mhz_after": 3135,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "tg struct",
+    "tok_s": 375.845,
+    "tokens": 7452,
+    "decode_ms": 19827.3,
+    "drafted": 7168,
+    "accepted": 7019,
+    "acceptance_pct": 97.9213,
+    "tokens_per_pass": 17.2102,
+    "mean_draft_len": 16.5161,
+    "finish": "stop",
+    "hit_pct": 97.9101,
+    "sm_mhz_after": 3112,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "tg prose",
+    "tok_s": 116.977,
+    "tokens": 1200,
+    "decode_ms": 10258.4,
+    "drafted": 964,
+    "accepted": 531,
+    "acceptance_pct": 55.083,
+    "tokens_per_pass": 1.79372,
+    "mean_draft_len": 1.44096,
+    "finish": "length",
+    "hit_pct": 93.1385,
+    "sm_mhz_after": 3142,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "pp3072",
+    "depth_tokens": 3072,
+    "prompt_tokens": 2811,
+    "reused_tokens": 0,
+    "prompt_ms": 10014,
+    "first_token_s": 11.1638,
+    "wall_tok_s": 251.797,
+    "engine_tok_s": 280.707,
+    "sm_mhz_after": 3187,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "pp16384",
+    "depth_tokens": 16384,
+    "prompt_tokens": 14856,
+    "reused_tokens": 0,
+    "prompt_ms": 19798,
+    "first_token_s": 22.6813,
+    "wall_tok_s": 654.988,
+    "engine_tok_s": 750.379,
+    "sm_mhz_after": 3157,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "pp65536",
+    "depth_tokens": 65536,
+    "prompt_tokens": 59331,
+    "reused_tokens": 0,
+    "prompt_ms": 51293,
+    "first_token_s": 55.3687,
+    "wall_tok_s": 1071.56,
+    "engine_tok_s": 1156.71,
+    "sm_mhz_after": 2730,
+    "mem_mhz_after": 16001
+   }
+  ]
+ },
+ {
+  "setup": "official-two-cards",
+  "round": 5,
+  "engine_version": "0.10.0",
+  "commit": "bba3adc26e",
+  "build_type": "Release",
+  "cuda_toolkit": "13.5.37",
+  "driver": "620.85.02",
+  "cuda_driver": "13.5",
+  "power_limit": "150 W",
+  "repetitions": 1,
+  "seed": "1",
+  "gpus": [
+   {
+    "name": "NVIDIA GeForce RTX 5060 Ti",
+    "power_limit_w": 150
+   },
+   {
+    "name": "NVIDIA GeForce RTX 5060 Ti",
+    "power_limit_w": 150
+   }
+  ],
+  "free_ram_mib": {
+   "at_start": 56442,
+   "lowest": 5088
+  },
+  "vram_peak_mib": {
+   "x2_card": 15338,
+   "x8_card": 15391
+  },
+  "results": [
+   {
+    "test": "tg conv",
+    "tok_s": 101.735,
+    "tokens": 1200,
+    "decode_ms": 11795.4,
+    "drafted": 1134,
+    "accepted": 562,
+    "acceptance_pct": 49.5591,
+    "tokens_per_pass": 1.88088,
+    "mean_draft_len": 1.76911,
+    "finish": "length",
+    "hit_pct": 93.2619,
+    "sm_mhz_after": 3150,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "tg struct",
+    "tok_s": 375.398,
+    "tokens": 7445,
+    "decode_ms": 19832.3,
+    "drafted": 7184,
+    "accepted": 7020,
+    "acceptance_pct": 97.7171,
+    "tokens_per_pass": 17.5176,
+    "mean_draft_len": 16.8638,
+    "finish": "stop",
+    "hit_pct": 97.7983,
+    "sm_mhz_after": 3120,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "tg prose",
+    "tok_s": 117.999,
+    "tokens": 1200,
+    "decode_ms": 10169.6,
+    "drafted": 1102,
+    "accepted": 552,
+    "acceptance_pct": 50.0907,
+    "tokens_per_pass": 1.85185,
+    "mean_draft_len": 1.70062,
+    "finish": "length",
+    "hit_pct": 93.4266,
+    "sm_mhz_after": 3135,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "pp3072",
+    "depth_tokens": 3072,
+    "prompt_tokens": 2811,
+    "reused_tokens": 0,
+    "prompt_ms": 9918,
+    "first_token_s": 11.0541,
+    "wall_tok_s": 254.295,
+    "engine_tok_s": 283.424,
+    "sm_mhz_after": 3187,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "pp16384",
+    "depth_tokens": 16384,
+    "prompt_tokens": 14856,
+    "reused_tokens": 0,
+    "prompt_ms": 19632,
+    "first_token_s": 22.4824,
+    "wall_tok_s": 660.785,
+    "engine_tok_s": 756.724,
+    "sm_mhz_after": 3052,
+    "mem_mhz_after": 16001
+   },
+   {
+    "test": "pp65536",
+    "depth_tokens": 65536,
+    "prompt_tokens": 59331,
+    "reused_tokens": 0,
+    "prompt_ms": 51054,
+    "first_token_s": 55.082,
+    "wall_tok_s": 1077.14,
+    "engine_tok_s": 1162.12,
+    "sm_mhz_after": 2662,
+    "mem_mhz_after": 16001
+   }
+  ]
+ }
+]
