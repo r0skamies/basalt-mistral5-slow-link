@@ -1,0 +1,97 @@
+{
+ "setup": "patched, share 112, context 131072, FP8 KV cache",
+ "measured": "2026-12-22 22:36 to 22:41 UTC",
+ "commit": "bba3adc26e",
+ "thinking": "on (server default); in the writing tests the server limited it to 500 tokens",
+ "requests_at_once": 1,
+ "sampling": "server defaults, seeds 1, 2 and 3",
+ "speed_definition": "output tokens after the first, divided by the time from the first token to the end, measured by the client; thinking tokens count as output",
+ "writing": [
+  {
+   "prompt": "conversation",
+   "description": "advice on preparing to move into a first home, with questions back to the user",
+   "max_output_tokens": 1000,
+   "cut_off_at_the_limit": false,
+   "tok_s": [
+    166.3,
+    177.7,
+    177.1
+   ],
+   "median_tok_s": 177.1
+  },
+  {
+   "prompt": "code",
+   "description": "a complete, commented Python module with unit tests",
+   "max_output_tokens": 1000,
+   "cut_off_at_the_limit": true,
+   "tok_s": [
+    165.2,
+    179.8,
+    178.1
+   ],
+   "median_tok_s": 178.1
+  },
+  {
+   "prompt": "prose",
+   "description": "a 700-word short story",
+   "max_output_tokens": 1000,
+   "cut_off_at_the_limit": true,
+   "tok_s": [
+    151.1,
+    159.4,
+    158.3
+   ],
+   "median_tok_s": 158.3
+  }
+ ],
+ "long_prompts": [
+  {
+   "description": "made-up text entries with one code hidden in them; the reply has to give the code",
+   "max_output_tokens": 3000,
+   "prompt_tokens": [
+    14587,
+    14587,
+    14587
+   ],
+   "first_token_s": [
+    14.373,
+    14.273,
+    14.269
+   ],
+   "median_first_token_s": 14.273,
+   "code_found": [
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "description": "made-up text entries with one code hidden in them; the reply has to give the code",
+   "max_output_tokens": 3000,
+   "prompt_tokens": [
+    58236,
+    58235,
+    58237
+   ],
+   "first_token_s": [
+    45.537,
+    45.707,
+    45.71
+   ],
+   "median_first_token_s": 45.707,
+   "code_found": [
+    true,
+    true,
+    true
+   ]
+  }
+ ],
+ "free_ram_mib": {
+  "at_start": 56189,
+  "lowest": 5357
+ },
+ "vram_peak_mib": {
+  "x2_card": 15254,
+  "x8_card": 15252
+ }
+}

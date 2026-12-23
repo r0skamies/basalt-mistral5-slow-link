@@ -179,3 +179,63 @@ round1,official-two-cards,5,yes,tg prose,,,,,1200,117.999
 round1,official-two-cards,5,yes,pp3072,2811,11.0541,254.295,283.424,,
 round1,official-two-cards,5,yes,pp16384,14856,22.4824,660.785,756.724,,
 round1,official-two-cards,5,yes,pp65536,59331,55.082,1077.14,1162.12,,
+round1,patched-share-128,1,yes,tg conv,,,,,1200,200.598
+round1,patched-share-128,1,yes,tg struct,,,,,7513,602.36
+round1,patched-share-128,1,yes,tg prose,,,,,1200,190.661
+round1,patched-share-128,1,yes,pp3072,2811,4.34119,647.518,748.203,,
+round1,patched-share-128,1,yes,pp16384,14856,14.453,1027.88,1222.51,,
+round1,patched-share-128,1,yes,pp65536,59331,47.1655,1257.93,1358.4,,
+round1,patched-share-128,2,yes,tg conv,,,,,1200,201.738
+round1,patched-share-128,2,yes,tg struct,,,,,7450,620.518
+round1,patched-share-128,2,yes,tg prose,,,,,1200,193.62
+round1,patched-share-128,2,yes,pp3072,2811,4.35155,645.976,746.614,,
+round1,patched-share-128,2,yes,pp16384,14856,14.5473,1021.22,1216.01,,
+round1,patched-share-128,2,yes,pp65536,59331,47.1455,1258.47,1360.18,,
+round1,patched-share-128,3,yes,tg conv,,,,,1200,193.23
+round1,patched-share-128,3,yes,tg struct,,,,,7447,622.17
+round1,patched-share-128,3,yes,tg prose,,,,,1200,195.198
+round1,patched-share-128,3,yes,pp3072,2811,4.35377,645.648,746.415,,
+round1,patched-share-128,3,yes,pp16384,14856,14.4972,1024.75,1220.21,,
+round1,patched-share-128,3,yes,pp65536,59331,47.0229,1261.75,1363.46,,
+round1,patched-share-128,4,yes,tg conv,,,,,1200,187.313
+round1,patched-share-128,4,yes,tg struct,,,,,7808,566.388
+round1,patched-share-128,4,yes,tg prose,,,,,1200,194.894
+round1,patched-share-128,4,yes,pp3072,2811,4.35313,645.742,745.623,,
+round1,patched-share-128,4,yes,pp16384,14856,14.4729,1026.47,1221.91,,
+round1,patched-share-128,4,yes,pp65536,59331,47.0521,1260.96,1362.27,,
+round1,patched-share-128,5,yes,tg conv,,,,,1200,181.711
+round1,patched-share-128,5,yes,tg struct,,,,,7450,613.356
+round1,patched-share-128,5,yes,tg prose,,,,,1200,185.254
+round1,patched-share-128,5,yes,pp3072,2811,4.3398,647.725,749.001,,
+round1,patched-share-128,5,yes,pp16384,14856,14.4983,1024.67,1220.81,,
+round1,patched-share-128,5,yes,pp65536,59331,47.0962,1259.78,1361.55,,
+ablation,patched-no-switches-int8,1,yes,tg conv,,,,,1200,106.683
+ablation,patched-no-switches-int8,1,yes,tg struct,,,,,7450,378.853
+ablation,patched-no-switches-int8,1,yes,tg prose,,,,,1193,119.919
+ablation,patched-no-switches-int8,1,yes,pp3072,2811,11.1183,252.827,281.889,,
+ablation,patched-no-switches-int8,1,yes,pp16384,14856,22.634,656.358,751.898,,
+ablation,patched-only-cold-r1-128-int8,1,yes,tg conv,,,,,1200,104.516
+ablation,patched-only-cold-r1-128-int8,1,yes,tg struct,,,,,7449,375.102
+ablation,patched-only-cold-r1-128-int8,1,yes,tg prose,,,,,1200,117.739
+ablation,patched-only-cold-r1-128-int8,1,yes,pp3072,2811,4.32417,650.068,751.604,,
+ablation,patched-only-cold-r1-128-int8,1,yes,pp16384,14856,14.5498,1021.04,1214.02,,
+ablation,patched-only-host-bf16-int8,1,yes,tg conv,,,,,1200,113.324
+ablation,patched-only-host-bf16-int8,1,yes,tg struct,,,,,7450,477.246
+ablation,patched-only-host-bf16-int8,1,yes,tg prose,,,,,1200,129.488
+ablation,patched-only-host-bf16-int8,1,yes,pp3072,2811,11.1378,252.385,281.381,,
+ablation,patched-only-host-bf16-int8,1,yes,pp16384,14856,22.6758,655.147,750.568,,
+ablation,patched-only-promote-r1-0-int8,1,yes,tg conv,,,,,1200,176.393
+ablation,patched-only-promote-r1-0-int8,1,yes,tg struct,,,,,7596,460.97
+ablation,patched-only-promote-r1-0-int8,1,yes,tg prose,,,,,1200,172.607
+ablation,patched-only-promote-r1-0-int8,1,yes,pp3072,2811,11.0953,253.351,282.427,,
+ablation,patched-only-promote-r1-0-int8,1,yes,pp16384,14856,22.6262,656.585,752.088,,
+ablation,patched-all-three-int8,1,yes,tg conv,,,,,1200,185.228
+ablation,patched-all-three-int8,1,yes,tg struct,,,,,7547,611.034
+ablation,patched-all-three-int8,1,yes,tg prose,,,,,1200,189.036
+ablation,patched-all-three-int8,1,yes,pp3072,2811,4.33276,648.778,750,,
+ablation,patched-all-three-int8,1,yes,pp16384,14856,14.5527,1020.84,1214.52,,
+ablation,patched-all-three-fp8,1,yes,tg conv,,,,,1200,191.366
+ablation,patched-all-three-fp8,1,yes,tg struct,,,,,7447,623.629
+ablation,patched-all-three-fp8,1,yes,tg prose,,,,,1200,192.372
+ablation,patched-all-three-fp8,1,yes,pp3072,2811,4.33085,649.065,750.4,,
+ablation,patched-all-three-fp8,1,yes,pp16384,14856,14.4769,1026.19,1221.71,,
