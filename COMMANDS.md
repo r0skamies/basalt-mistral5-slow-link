@@ -4,7 +4,7 @@
 
 Model file: `Mistral-5-Nano-Preview-MXFP4.basalt` from `jesdga/Mistral-5-Nano-Basalt` on Hugging Face, SHA-256 `a4112e8130f4ac34979a4e3b41ef93327786e5cb85a8ccc64d8a25a653fcc200`.
 
-GPU 1 is the card on PCIe 4.0 x8, which also runs the desktop. GPU 0 is the card on PCIe 3.0 x2. Both were limited to 150 W, with a core offset of +350 MHz and a memory offset of +4400 MT/s (about +2200 MHz in `nvidia-smi`). `CUDA_DEVICE_ORDER=PCI_BUS_ID` was set.
+GPU 1 is the card on PCIe 4.0 x8, which also runs the desktop. GPU 0 is the card on PCIe 3.0 x2. Both were limited to 150 W, with a core offset of +350 MHz and a memory offset of +4400 MT/s (about +2200 MHz in `nvidia-smi`). `CUDA_DEVICE_ORDER=PCI_BUS_ID` was set. The fast card goes first in `--gpu`, because long prompts are read on the first card listed.
 
 ## Build
 
@@ -62,7 +62,7 @@ Official, one card:
 This was the best one-card setting in a short screening beforehand. It sets no reserve options, so Basalt's defaults apply: 2,048 MiB of RAM and 512 MiB of VRAM.
 
 - **Rounds:** five runs per setup in random order, with a new process each time. The exception is official two cards with the patch's settings, where two runs counted.
-- **`results/rounds-evening/`:** this patch, the first patch and official one card. The README's `basalt-bench` tables use these, except the official two-card column, which comes from the afternoon rounds.
+- **`results/rounds-evening/`:** this patch, the first patch and official one card. The `basalt-bench` tables in README.md and DETAILS.md use these, except the official two-card column, which comes from the afternoon rounds.
 - **`results/rounds-afternoon/`:** the official two-card setups, and earlier rounds of official one card, the first patch and the older build. Medians of the setups measured both times agree within 1-2%.
 - **Repeated runs:** one evening one-card run and one afternoon two-card run with the patch's settings overlapped a timed job. Both are marked `counted: no` and were repeated. The evening repeat counts, although it overlapped a timed job too.
 - **`speed.csv`:** `tool_tok_s` is the tool's own prompt speed, which leaves out preparation time. `real_tok_s` is prompt tokens divided by the time to the first token.

@@ -126,5 +126,5 @@ The numbers come from the same comparison inside a larger test script. `../compa
 ## Licence
 
 - **Patch:** covered by Basalt's MIT licence, Copyright (c) 2026 Jesús Gulfo. Keep the notice in `../LICENSE` with it.
-- **README, COMMANDS.md, `compare_builds.py` and `results/`:** Copyright (c) 2026 r0skamies, under the same MIT terms.
+- **README.md, COMMANDS.md, `compare_builds.py` and `results/`:** Copyright (c) 2026 r0skamies, under the same MIT terms.
 - **Model:** not included. Its weights use the [Mistral 5 Ecosystem Open-Weight License](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md), a modified MIT licence. Read it before you download the file.
