@@ -1,0 +1,44 @@
+{
+ "minutes": 15,
+ "callers": 2,
+ "requests": 91,
+ "errors": 0,
+ "right": 89,
+ "wrong": 2,
+ "by_kind": {
+  "long text with a hidden code (4K, 30K or 90K)": {
+   "right": 35,
+   "of": 35
+  },
+  "code request": {
+   "right": 22,
+   "of": 22
+  },
+  "tool task": {
+   "right": 32,
+   "of": 34
+  }
+ },
+ "writing_tok_s_before": [
+  156.6,
+  158.1
+ ],
+ "writing_tok_s_after": [
+  150.6,
+  156.2
+ ],
+ "lowest_free_ram_mib": 6507,
+ "wrong_answers": "both in the same tool task (7 tries); the steps of those two were not saved",
+ "repeated_task": {
+  "right": 45,
+  "of": 46,
+  "the_wrong_one": "the test's ticket list kept showing closed tickets as open, so the model closed one ticket a second time; the check allows it once"
+ },
+ "first_patch_same_test": {
+  "requests": 41,
+  "errors": 0,
+  "wrong": 0,
+  "lowest_free_ram_mib": 5816,
+  "note": "fewer requests, only 2 tries of that tool task"
+ }
+}

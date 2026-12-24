@@ -1,0 +1,81 @@
+{
+ "setup": "patched, share 112",
+ "limits": {
+  "mean": "control + 0.03",
+  "flip_pct": "control + 1",
+  "lost": "control",
+  "bad": 0
+ },
+ "ok": true,
+ "control": {
+  "positions": 879,
+  "mean": 0.0224,
+  "worst": 0.609,
+  "clear": 806,
+  "flips": 1,
+  "flip_pct": 0.12,
+  "lost": 0,
+  "bad": 0
+ },
+ "patched": {
+  "positions": 821,
+  "mean": 0.0216,
+  "worst": 0.434,
+  "clear": 755,
+  "flips": 0,
+  "flip_pct": 0.0,
+  "lost": 0,
+  "bad": 0
+ },
+ "lengths": {
+  "code-200": 200,
+  "prose-200": 200,
+  "math-200": 200,
+  "code-319": 319,
+  "prose-319": 319,
+  "math-319": 319,
+  "code-320": 320,
+  "prose-320": 320,
+  "math-320": 320,
+  "code-321": 321,
+  "prose-321": 321,
+  "math-321": 321,
+  "code-322": 322,
+  "prose-322": 322,
+  "math-322": 322,
+  "code-323": 323,
+  "prose-323": 323,
+  "math-323": 323,
+  "code-352": 352,
+  "prose-352": 352,
+  "math-352": 352,
+  "code-353": 353,
+  "prose-353": 353,
+  "math-353": 353,
+  "code-1000": 1000,
+  "prose-1000": 1000,
+  "math-1000": 1000,
+  "code-3000": 3000,
+  "prose-3000": 3000,
+  "math-3000": 3000,
+  "key-8193": 8193,
+  "key-16385": 16385,
+  "key-16417": 16417,
+  "key-60000": 60000,
+  "key-120000": 120000
+ },
+ "control_keys": [
+  true,
+  true,
+  true,
+  true,
+  true
+ ],
+ "patched_keys": [
+  true,
+  true,
+  true,
+  true,
+  true
+ ]
+}

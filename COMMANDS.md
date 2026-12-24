@@ -1,76 +1,89 @@
 # Commands and test conditions
 
-"Unmodified" means Basalt commit `bba3adc26ea5d5b5ad015f1b0e5505b1e4b463bd` without the patch. It is a development build, not a release.
+"Official" means Basalt v0.11.0 without a patch, commit `14a54d72362ff3c92d15acc19fd3054cf20bc3b6`. "First patch" means the idea of the [older build](older-build/README.md) carried over to v0.11.0. It has only the first three variables below.
 
 Model file: `Mistral-5-Nano-Preview-MXFP4.basalt` from `jesdga/Mistral-5-Nano-Basalt` on Hugging Face, SHA-256 `a4112e8130f4ac34979a4e3b41ef93327786e5cb85a8ccc64d8a25a653fcc200`.
 
-GPU 1 is the card on PCIe 4.0 x8, which also runs the desktop. GPU 0 is the card on PCIe 3.0 x2. Both were limited to 150 W, with a core offset of +350 MHz and a memory offset of +4400 MHz set through NVIDIA's NVML interface.
+GPU 1 is the card on PCIe 4.0 x8, which also runs the desktop. GPU 0 is the card on PCIe 3.0 x2. Both were limited to 150 W, with a core offset of +350 MHz and a memory offset of +4400 MHz. `CUDA_DEVICE_ORDER=PCI_BUS_ID` was set.
 
 ## Build
 
-Build in Release mode, and keep separate copies of the unmodified and patched executables:
-
-    git apply /path/to/basalt-mistral5-slow-link.patch    # patched copy only
+    git checkout v0.11.0
+    git apply /path/to/basalt-0.11.0-mistral5-unequal-links.patch    # patched copy only
     cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBASALT_MODELS=mistral5 -DCMAKE_CUDA_ARCHITECTURES=120
-    cmake --build build -j 10
+    cmake --build build -j 6 --target basalt basalt-bench
 
-Used here: CUDA toolkit 13.5.37, GCC 16.2.1, CMake 4.5.1, Ninja 1.13.2.
+Used here: CUDA toolkit 13.5.37, GCC 16.2.1, CMake 4.5.1. The official and first-patch builds have the same options. A build tuned for this processor (host tuning and PGO) gave no gain and was dropped.
+
+## Variables
+
+The patched setup runs with all twelve:
+
+    export BASALT_TP_COLD_R1=112 BASALT_TP_HOST_BF16=1 BASALT_TP_PROMOTE_R1=0
+    export BASALT_TP_HOST_PACK=1 BASALT_TP_CHUNK_FROM=2304 BASALT_TP_LAZY_R1=4 BASALT_TP_LAZY_R0=16
+    export BASALT_TP_LANES=2 BASALT_TP_PASS_MAX=32 BASALT_TP_CHUNK_MAX=2048
+    export BASALT_TP_SOLO_FROM=5000 BASALT_TP_SOLO_SP=1
+
+| Variable | Value | Effect |
+|---|---|---|
+| `BASALT_TP_COLD_R1` | 112 | Target of 112 of 512 experts per layer for the slow card when reading a prompt, instead of 256 |
+| `BASALT_TP_HOST_BF16` | 1 | While writing, the cards exchange sums in 16-bit instead of 32-bit format |
+| `BASALT_TP_PROMOTE_R1` | 0 | No experts are swapped onto the slow card while writing |
+| `BASALT_TP_CHUNK_FROM` | 2304 | Up to 2,304 new tokens are read in small windows. The official limit is 320 |
+| `BASALT_TP_HOST_PACK` | 1 | While reading, the cards exchange sums in Basalt's 8-bit block format, through RAM |
+| `BASALT_TP_LANES` | 2 | From 2,305 to 4,999 tokens, two pieces of the text are worked on at once |
+| `BASALT_TP_PASS_MAX` | 32 | More pieces allowed in one pass |
+| `BASALT_TP_CHUNK_MAX` | 2048 | Largest piece, in tokens |
+| `BASALT_TP_LAZY_R1` | 4 | Experts pushed off the slow card during a read return 4 at a time while the reply is written |
+| `BASALT_TP_LAZY_R0` | 16 | The same on the fast card, 16 at a time |
+| `BASALT_TP_SOLO_FROM` | 5000 | From 5,000 new tokens the fast card reads alone |
+| `BASALT_TP_SOLO_SP` | 1 | In that mode, the two halves share the work by rows |
+
+`BASALT_TP_SOLO_CHUNK` (4096) and `BASALT_TP_SOLO_AHEAD` (3) stayed at their defaults. The patch also contains switches that brought no gain or exist for tests, and they were left unset: `BASALT_TP_DOC`, `BASALT_TP_STEADY`, `BASALT_TP_COLD_LONG`, `BASALT_TP_LONG_FROM`, `BASALT_TP_STAGE_PIECE`, `BASALT_TP_LAZY_R0_FIRST`, `BASALT_TP_TIMING` and `BASALT_TP_SOLO_TEST`.
+
+Most values were chosen on single probes, and several alternatives were equal within the noise.
 
 ## Speed
 
-Patched, both cards, final setting ("share 112"):
+This patch, both cards, with the twelve variables:
 
-    BASALT_TP_COLD_R1=112 BASALT_TP_HOST_BF16=1 BASALT_TP_PROMOTE_R1=0 basalt-bench --model Mistral-5-Nano-Preview-MXFP4.basalt --gpu 1,0 --gpu-mode tensor --seed 1 -t conv,struct,prose -p 3072,16384,65536 -r 1 -o json --spec 4 -- --max-context 131072 --kv fp8 --ram-reserve-mib 1024 --vram-reserve-mib 640
+    basalt-bench --model Mistral-5-Nano-Preview-MXFP4.basalt --gpu 1,0 --gpu-mode tensor --seed 1 -t conv,struct,prose -p 3072,16384,65536 -r 1 -o json --spec 4 -- --max-context 131072 --kv fp8 --ram-reserve-mib 1024 --vram-reserve-mib 640
 
-"Share 128" is the same with `BASALT_TP_COLD_R1=128` and without `--vram-reserve-mib 640`. "6 workers" adds `--pool-workers 6` to that.
+- **First patch:** the same command with only the first three variables.
+- **Official, two cards, same settings:** the same command without variables.
+- **Official, two cards, INT8:** without variables, with `--kv int8 --ram-reserve-mib 1024` and no `--vram-reserve-mib`.
 
-Unmodified, one card:
+Official, one card:
 
-    basalt-bench --model Mistral-5-Nano-Preview-MXFP4.basalt --gpu 1 --seed 1 -t conv,struct,prose -p 3072,16384,65536 -r 1 -o json --spec 4 -- --max-context 131072 --kv int8 --pool-workers 6
+    basalt-bench --model Mistral-5-Nano-Preview-MXFP4.basalt --gpu 1 --seed 1 -t conv,struct,prose -p 3072,16384,65536 -r 1 -o json --spec 4 -- --max-context 131072 --kv fp8
 
-Unmodified, both cards:
+This was the best one-card setting in a short screening beforehand. It has no memory reserves set, unlike the two-card runs.
 
-    basalt-bench --model Mistral-5-Nano-Preview-MXFP4.basalt --gpu 1,0 --gpu-mode tensor --seed 1 -t conv,struct,prose -p 3072,16384,65536 -r 1 -o json --spec 4 -- --max-context 131072 --kv int8 --ram-reserve-mib 1024
-
-- **Rounds:** five runs per setup in random order, with a new process each time. `basalt-bench` prepares its prompts with thinking off, so no switch is needed.
-- **Overlaps:** runs that overlapped heavier jobs on the PC were repeated and are not included. A small job read the cards' status once a minute throughout.
-- **`results/round1/`:** patched share 128, and unmodified Basalt on one and two cards.
-- **`results/round2/`:** the final setting, and the setups compared with it in the same round.
-- **Excluded run:** the second one-card run in round 2 peaked at 15,662 MiB on the display card. The limit was 15,500 MiB, so all six measurements are marked `counted: no` in `speed.csv`.
-- **Uneven reads:** the longest prompt (59,331 tokens) took one card about 11.5 s in round 1. In round 2, two counted runs matched that and two took 14.1 and 15.1 s, for an unknown reason.
+- **Rounds:** five runs per setup in random order, with a new process each time. The exception is official two cards with the patch's settings, where two runs counted.
+- **`results/rounds-evening/`:** this patch, the first patch and official one card. The tables in the README use these.
+- **`results/rounds-afternoon/`:** the official two-card setups, and earlier rounds of official one card, the first patch and the older build. Medians of the setups measured both times agree within 1-2%.
+- **Repeated run:** one evening one-card run overlapped a timed job. It is marked `counted: no`. The repeat counts, although it was marked for a timed job too.
 - **`speed.csv`:** `tool_tok_s` is the tool's own prompt speed, which leaves out preparation time. `real_tok_s` is prompt tokens divided by the time to the first token.
-
-## One switch at a time
-
-The patched build with identical settings, one run each, not in random order:
-
-    basalt-bench --model Mistral-5-Nano-Preview-MXFP4.basalt --gpu 1,0 --gpu-mode tensor --seed 1 -t conv,struct,prose -p 3072,16384 -r 1 -o json --spec 4 -- --max-context 131072 --kv int8 --ram-reserve-mib 1024
-
-In front of it: nothing, `BASALT_TP_COLD_R1=128`, `BASALT_TP_HOST_BF16=1`, `BASALT_TP_PROMOTE_R1=0`, or all three. A sixth run used all three with `--kv fp8`.
-
-"None" is the patched build with no variables set. The unmodified build with the same settings gave 106, 118 and 379 tokens/s earlier that evening. A timed job of under one second ran during the "none" test. Results: `results/ablation/one-run-each.json`.
 
 ## Chat server
 
-    BASALT_TP_COLD_R1=112 BASALT_TP_HOST_BF16=1 BASALT_TP_PROMOTE_R1=0 basalt serve --host 127.0.0.1 --port 8097 --model Mistral-5-Nano-Preview-MXFP4.basalt --gpu 1,0 --gpu-mode tensor --spec 4 --max-context 131072 --kv fp8 --ram-reserve-mib 1024 --vram-reserve-mib 640
+With the twelve variables:
 
-Streaming requests to `/v1/chat/completions`, one at a time, with seeds 1, 2 and 3 after a short warm-up. Thinking was on, limited to 500 of at most 1,000 output tokens, and thinking tokens count in the speed. The code and prose replies stopped at the 1,000-token limit. Don't compare these numbers directly with `basalt-bench`. Results: `results/chat-server.json`.
+    basalt serve --host 127.0.0.1 --port 8080 --model Mistral-5-Nano-Preview-MXFP4.basalt --gpu 1,0 --gpu-mode tensor --spec 4 --max-context 131072 --kv fp8 --ram-reserve-mib 1024 --vram-reserve-mib 640
+
+`results/first-word-evening.json` has two passes of this patch and the first patch, in turn. `results/first-word-afternoon.json` has one pass with official one card, with other addition sizes. Thinking was on, so don't compare these writing speeds directly with `basalt-bench`. `results/whole-reply.json` has the time to the last token.
 
 ## Accuracy check
 
-Start the servers with the chat-server command above. Leave out the three variables for the unmodified build, and keep every other setting the same.
+Run the server with the command above, twice without variables on the official build and once with them on the patched build. The top of `compare_builds.py` shows the calls.
 
-1. Run the unmodified server twice, and collect `control-a.json` and `control-b.json`.
-2. Run the patched server, and collect `patched.json`.
-3. Use the same `prompts.json` for all three, then run `compare`. The top of `compare_builds.py` shows the exact calls.
-
-Result: `results/same-answers.json`. It was written by the same comparison inside a larger test script. The stand-alone `compare_builds.py` has been tried only against a stand-in server.
+Result: `results/same-answers.json`. It was written by the same comparison inside a larger test script that used more prompt lengths (59 prompts). The stand-alone `compare_builds.py` has 35 prompts and has been tried only against a stand-in server.
 
 ## GPQA Diamond and LiveCodeBench v6
 
-    BASALT_TP_COLD_R1=112 BASALT_TP_HOST_BF16=1 BASALT_TP_PROMOTE_R1=0 basalt serve --host 127.0.0.1 --port 8097 --model Mistral-5-Nano-Preview-MXFP4.basalt --gpu 1,0 --gpu-mode tensor --spec 4 --max-context 147456 --kv fp8 --ram-reserve-mib 1024 --vram-reserve-mib 640
+The chat-server command and the twelve variables, with `--max-context 147456`.
 
 - **Requests:** `reasoning_effort` high, `max_tokens` 131072, seed 5000 + question number, one at a time, one full run. Sampling used the defaults stored in the model file.
 - **Prompts, answer extraction and scoring:** from `ErwanLorteau/mistral-5-nano-benchmarks`, commit `ebf4243ef098e2f52b60339eb70572f80584ddcd`.
-- **Generated code:** ran in a container with Python 3.12.16, no network, 2 processor cores, 6 GB of memory and 10 seconds per test.
 - **Dataset revisions and results:** `results/benchmarks.json`. The benchmark runner, questions, answers and model output are not included.
+- **Time:** 2.1 hours of answering for GPQA Diamond and 4.5 hours for LiveCodeBench.

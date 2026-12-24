@@ -1,0 +1,1792 @@
+diff --git a/include/basalt/kernels/tp_allreduce.hpp b/include/basalt/kernels/tp_allreduce.hpp
+index c25d4ae93..c4586fee2 100644
+--- a/include/basalt/kernels/tp_allreduce.hpp
++++ b/include/basalt/kernels/tp_allreduce.hpp
+@@ -67,6 +67,8 @@ struct TpSync {
+     float* peer_recv_sl = nullptr;          ///< the peer's my_recv_sl
+     float* sl_stage = nullptr;              ///< host memory only: [sl_elems / 2] FP32 in VRAM, this rank's columns of
+                                             ///< my_recv_sl brought over by the copy engine before the sum reads them
++    float* sl_ag_stage = nullptr;           ///< host memory only, with `pack_host`: as sl_stage for the all-gather; the packed
++                                            ///< exchanges then use [recv | send] halves of both stages, copies cross the link
+     uint16_t* my_recv_ag = nullptr;         ///< [sl_elems / 2] BF16: the peer's sums of its columns (packed [rows][h])
+     uint16_t* peer_recv_ag = nullptr;       ///< the peer's my_recv_ag
+     float* my_recv_ag_f32 = nullptr;        ///< [sl_elems / 2] FP32 all-gather inbox (allocated iff sliced_f32; then
+@@ -97,7 +99,7 @@ struct TpSync {
+ /// streams and events (with `sliced_f32`, an FP32 all-gather receive area instead of the BF16 one); a decode pair of
+ /// 65536 or more a slot also has rank 0's head top-k inbox.
+ bool tp_sync_alloc(TpSync pair[2], int dev0, int dev1, int max_f32_elems, int64_t sliced_elems, TpLink link,
+-                   std::string& err, bool sliced_f32 = false);
++                   std::string& err, bool sliced_f32 = false, bool pack_host = false);
+ 
+ /// Frees paired TP=2 sync buffers.
+ void tp_sync_free(TpSync pair[2]);
+diff --git a/src/kernels/cuda/tp_allreduce.cu b/src/kernels/cuda/tp_allreduce.cu
+index 55a7b3141..6e9c71b3b 100644
+--- a/src/kernels/cuda/tp_allreduce.cu
++++ b/src/kernels/cuda/tp_allreduce.cu
+@@ -371,7 +371,7 @@ const char* tp_link_name(TpLink link) { return link == TpLink::P2P ? "P2P" : "ho
+ // VRAM, the peer writing through peer access; with host memory in one mapped pinned region both cards address.
+ // dev0 == dev1 puts both ranks on one card (the parity test runs the P2P layout that way on a pair without peer access).
+ bool tp_sync_alloc(TpSync pair[2], int dev0, int dev1, int max_f32_elems, int64_t sliced_elems, TpLink link,
+-                   std::string& err, bool sliced_f32) {
++                   std::string& err, bool sliced_f32, bool pack_host) {
+     pair[0] = TpSync{};
+     pair[1] = TpSync{};
+     if (dev0 < 0 || dev1 < 0) {
+@@ -452,6 +452,8 @@ bool tp_sync_alloc(TpSync pair[2], int dev0, int dev1, int max_f32_elems, int64_
+             // the sums read the peer's partial from VRAM: a kernel reading host memory holds its SMs for the link's
+             // latency, a copy holds none
+             if (prompt) ok = ok && cudaMalloc(&s.sl_stage, (size_t) sliced_elems / 2 * sizeof(float)) == cudaSuccess;
++            if (prompt && sliced_f32 && pack_host)
++                ok = ok && cudaMalloc(&s.sl_ag_stage, (size_t) sliced_elems / 2 * sizeof(float)) == cudaSuccess;
+             if (head && r == 0) s.my_head_topk = static_cast<uint64_t*>(dp(topk_h));
+         } else {
+             ok = ok && cudaMalloc(&s.my_sig, sizeof(uint64_t)) == cudaSuccess &&
+@@ -573,6 +575,7 @@ void tp_sync_free(TpSync pair[2]) {
+                 if (pair[r].my_head_topk) cudaFree(pair[r].my_head_topk);
+             }
+             if (pair[r].sl_stage) cudaFree(pair[r].sl_stage);
++            if (pair[r].sl_ag_stage) cudaFree(pair[r].sl_ag_stage);
+             if (pair[r].my_epoch) cudaFree(pair[r].my_epoch);
+             if (pair[r].arrive_cnt) cudaFree(pair[r].arrive_cnt);
+             if (pair[r].local_ready) cudaFree(pair[r].local_ready);
+diff --git a/src/kernels/cuda/tp_allreduce_fp8.cu b/src/kernels/cuda/tp_allreduce_fp8.cu
+index 872baed73..a6d82a6f9 100644
+--- a/src/kernels/cuda/tp_allreduce_fp8.cu
++++ b/src/kernels/cuda/tp_allreduce_fp8.cu
+@@ -233,8 +233,22 @@ tp_sliced_sum_bf16_kernel(const float* __restrict__ in_local, const float* __res
+ 
+ }  // namespace
+ 
++// The packed exchanges over host memory: each rank packs and sums in its own VRAM ([recv | send] halves of sl_stage and
++// sl_ag_stage, the layout of the P2P inboxes); what crosses the link is one copy into the peer's host inbox and one out of it.
++static bool packed_link(const TpSync& s) noexcept {
++    return s.link == TpLink::P2P || (s.sl_stage != nullptr && s.sl_ag_stage != nullptr);
++}
++// after both ranks' pushes are recorded: the peer's sums of slice s from the host inbox into VRAM, on the all-gather stream
++static void fetch_ag(const TpSync& sync, int s, size_t off, size_t bytes) {
++    cudaStream_t as = static_cast<cudaStream_t>(sync.sl_ag);
++    cudaStreamWaitEvent(as, static_cast<cudaEvent_t>(sync.peer_sl_push_ev[s]), 0);
++    cudaMemcpyAsync(reinterpret_cast<uint8_t*>(sync.sl_ag_stage) + off,
++                    reinterpret_cast<const uint8_t*>(sync.my_recv_ag_f32) + off, bytes, cudaMemcpyDefault, as);
++    cudaEventRecord(static_cast<cudaEvent_t>(sync.sl_ag_ev[s]), as);
++}
++
+ bool tp_sliced_bf16_fits(const TpSync& sync, int rows, int row_elems) {
+-    return sync.link == TpLink::P2P && (sync.sl_elems & 7) == 0 && (row_elems & 7) == 0 &&
++    return packed_link(sync) && (sync.sl_elems & 7) == 0 && (row_elems & 7) == 0 &&
+            tp_sliced_f32_fits(sync, rows, row_elems);
+ }
+ 
+@@ -250,10 +264,11 @@ TpSlicedBf16 tp_sliced_begin_bf16(const float* in_local, int rows, int row_elems
+         std::exit(1);
+     }
+     const size_t half_cap = (size_t) sync.sl_elems / 2;
+-    uint16_t* const my_recv_sl = reinterpret_cast<uint16_t*>(sync.my_recv_sl);
++    const bool host = sync.link == TpLink::Host;
++    uint16_t* const my_recv_sl = reinterpret_cast<uint16_t*>(host ? sync.sl_stage : sync.my_recv_sl);
+     uint16_t* const my_send_sl = my_recv_sl + half_cap;
+     uint16_t* const peer_recv_sl = reinterpret_cast<uint16_t*>(sync.peer_recv_sl);
+-    uint16_t* const my_recv_ag = reinterpret_cast<uint16_t*>(sync.my_recv_ag_f32);
++    uint16_t* const my_recv_ag = reinterpret_cast<uint16_t*>(host ? sync.sl_ag_stage : sync.my_recv_ag_f32);
+     uint16_t* const my_send_ag = my_recv_ag + half_cap;
+     uint16_t* const peer_recv_ag = reinterpret_cast<uint16_t*>(sync.peer_recv_ag_f32);
+ 
+@@ -263,6 +278,7 @@ TpSlicedBf16 tp_sliced_begin_bf16(const float* in_local, int rows, int row_elems
+     cudaStream_t cs = static_cast<cudaStream_t>(stream);
+     cudaStream_t cp = static_cast<cudaStream_t>(sync.sl_copy);
+     cudaStream_t ss = static_cast<cudaStream_t>(sync.sl_sum);
++    cudaStream_t ps = host ? static_cast<cudaStream_t>(sync.sl_push) : cp;   // over a slow link a sum's push must not hold back the next partial
+     const uint64_t ep = ++sync.sl_epoch;
+     const int h = row_elems / 2;
+     const int my_c0 = sync.rank * h;
+@@ -281,6 +297,7 @@ TpSlicedBf16 tp_sliced_begin_bf16(const float* in_local, int rows, int row_elems
+     if (!detail::tp_dma_rendezvous(sync, 0, ep)) return p;
+     cudaStreamWaitEvent(cp, static_cast<cudaEvent_t>(sync.peer_sl_used_ev), 0);
+     cudaStreamWaitEvent(ss, static_cast<cudaEvent_t>(sync.sl_used_ev), 0);
++    if (host) cudaStreamWaitEvent(ps, static_cast<cudaEvent_t>(sync.peer_sl_used_ev), 0);
+ 
+     auto push_rs = [&](int s) -> bool {
+         int r0 = 0, nr = 0;
+@@ -302,17 +319,25 @@ TpSlicedBf16 tp_sliced_begin_bf16(const float* in_local, int rows, int row_elems
+         const size_t bytes = (size_t) nr * (size_t) h * sizeof(uint16_t);
+         cudaStreamWaitEvent(ss, static_cast<cudaEvent_t>(sync.sl_in_ev[s]), 0);
+         cudaStreamWaitEvent(ss, static_cast<cudaEvent_t>(sync.peer_sl_sent_ev[s]), 0);
++        if (host)
++            cudaMemcpyAsync(my_recv_sl + half_off, reinterpret_cast<const uint16_t*>(sync.my_recv_sl) + half_off, bytes,
++                            cudaMemcpyDefault, ss);
+         const int blocks = std::max(1, std::min(256, nr));
+         const float* in2_s = in_local2 ? in_local2 + (size_t) r0 * row_elems : nullptr;
+         tp_sliced_sum_bf16_kernel<256><<<blocks, 256, 0, ss>>>(
+             in_local + (size_t) r0 * row_elems, in2_s, my_recv_sl + half_off, my_send_ag + half_off,
+             nr, row_elems, my_c0, h, sync.rank);
+         cudaEventRecord(static_cast<cudaEvent_t>(sync.sl_sum_ev[s]), ss);
+-        cudaStreamWaitEvent(cp, static_cast<cudaEvent_t>(sync.sl_sum_ev[s]), 0);
+-        cudaMemcpyAsync(peer_recv_ag + half_off, my_send_ag + half_off, bytes, cudaMemcpyDefault, cp);
+-        cudaEventRecord(static_cast<cudaEvent_t>(sync.sl_push_ev[s]), cp);
++        cudaStreamWaitEvent(ps, static_cast<cudaEvent_t>(sync.sl_sum_ev[s]), 0);
++        cudaMemcpyAsync(peer_recv_ag + half_off, my_send_ag + half_off, bytes, cudaMemcpyDefault, ps);
++        cudaEventRecord(static_cast<cudaEvent_t>(sync.sl_push_ev[s]), ps);
+     }
+     if (!detail::tp_dma_rendezvous(sync, 2, ep)) return p;
++    for (int s = 0; host && s < slices; ++s) {
++        int r0 = 0, nr = 0;
++        tp_sliced_bf16_rows(p, s, r0, nr);
++        fetch_ag(sync, s, (size_t) r0 * (size_t) h * sizeof(uint16_t), (size_t) nr * (size_t) h * sizeof(uint16_t));
++    }
+     p.live = true;
+     return p;
+ }
+@@ -325,7 +350,7 @@ void tp_sliced_slice_bf16(const TpSlicedBf16& p, int s, const TpSync& sync, void
+     if (p.live) {
+         cudaStream_t cs = static_cast<cudaStream_t>(stream);
+         cudaStreamWaitEvent(cs, static_cast<cudaEvent_t>(sync.sl_sum_ev[s]), 0);
+-        cudaStreamWaitEvent(cs, static_cast<cudaEvent_t>(sync.peer_sl_push_ev[s]), 0);
++        cudaStreamWaitEvent(cs, static_cast<cudaEvent_t>(sync.link == TpLink::Host ? sync.sl_ag_ev[s] : sync.peer_sl_push_ev[s]), 0);
+     }
+     lo_bf16 = (p.rank == 0 ? p.my_ag : p.peer_ag) + half_off;
+     hi_bf16 = (p.rank == 0 ? p.peer_ag : p.my_ag) + half_off;
+@@ -340,7 +365,7 @@ void tp_sliced_end_bf16(const TpSlicedBf16& p, const TpSync& sync, void* stream)
+ }
+ 
+ bool tp_sliced_fp8_fits(const TpSync& sync, int rows, int row_elems) noexcept {
+-    if (sync.link != TpLink::P2P || sync.sl_copy == nullptr || sync.dma_bar == nullptr ||
++    if (!packed_link(sync) || sync.sl_copy == nullptr || sync.dma_bar == nullptr ||
+         sync.my_recv_sl == nullptr || sync.peer_recv_sl == nullptr ||
+         sync.my_recv_ag_f32 == nullptr || sync.peer_recv_ag_f32 == nullptr ||
+         sync.peer_dev < 0 || rows <= 0 || row_elems <= 0 || (row_elems % 64) != 0 ||
+@@ -363,10 +388,11 @@ TpSlicedFp8 tp_sliced_begin_fp8(const float* in_local, int rows, int row_elems,
+     }
+     // my_recv_sl / my_recv_ag_f32 each hold sl_elems/2 floats = 2 * sl_elems bytes; split evenly into recv + send.
+     const size_t half_cap_bytes = (size_t) sync.sl_elems;
+-    uint8_t* const my_recv_sl = reinterpret_cast<uint8_t*>(sync.my_recv_sl);
++    const bool host = sync.link == TpLink::Host;
++    uint8_t* const my_recv_sl = reinterpret_cast<uint8_t*>(host ? sync.sl_stage : sync.my_recv_sl);
+     uint8_t* const my_send_sl = my_recv_sl + half_cap_bytes;
+     uint8_t* const peer_recv_sl = reinterpret_cast<uint8_t*>(sync.peer_recv_sl);
+-    uint8_t* const my_recv_ag = reinterpret_cast<uint8_t*>(sync.my_recv_ag_f32);
++    uint8_t* const my_recv_ag = reinterpret_cast<uint8_t*>(host ? sync.sl_ag_stage : sync.my_recv_ag_f32);
+     uint8_t* const my_send_ag = my_recv_ag + half_cap_bytes;
+     uint8_t* const peer_recv_ag = reinterpret_cast<uint8_t*>(sync.peer_recv_ag_f32);
+ 
+@@ -375,6 +401,7 @@ TpSlicedFp8 tp_sliced_begin_fp8(const float* in_local, int rows, int row_elems,
+     cudaStream_t cs = static_cast<cudaStream_t>(stream);
+     cudaStream_t cp = static_cast<cudaStream_t>(sync.sl_copy);
+     cudaStream_t ss = static_cast<cudaStream_t>(sync.sl_sum);
++    cudaStream_t ps = host ? static_cast<cudaStream_t>(sync.sl_push) : cp;   // over a slow link a sum's push must not hold back the next partial
+     const uint64_t ep = ++sync.sl_epoch;
+     const int h = row_elems / 2;
+     const int my_c0 = sync.rank * h;
+@@ -396,6 +423,7 @@ TpSlicedFp8 tp_sliced_begin_fp8(const float* in_local, int rows, int row_elems,
+     if (!detail::tp_dma_rendezvous(sync, 0, ep)) return p;
+     cudaStreamWaitEvent(cp, static_cast<cudaEvent_t>(sync.peer_sl_used_ev), 0);
+     cudaStreamWaitEvent(ss, static_cast<cudaEvent_t>(sync.sl_used_ev), 0);
++    if (host) cudaStreamWaitEvent(ps, static_cast<cudaEvent_t>(sync.peer_sl_used_ev), 0);
+ 
+     auto push_rs = [&](int s) -> bool {
+         const Fp8SliceLayout lay = fp8_slice_layout(rows, row_elems, slices, s);
+@@ -415,6 +443,9 @@ TpSlicedFp8 tp_sliced_begin_fp8(const float* in_local, int rows, int row_elems,
+         cudaStreamWaitEvent(ss, static_cast<cudaEvent_t>(sync.peer_sl_sent_ev[s]), 0);
+         const int blocks = std::max(1, std::min(256, nr));
+         const float* in2_s = in_local2 ? in_local2 + (size_t) r0 * row_elems : nullptr;
++        if (host)
++            cudaMemcpyAsync(my_recv_sl + lay.off, reinterpret_cast<const uint8_t*>(sync.my_recv_sl) + lay.off, lay.bytes,
++                            cudaMemcpyDefault, ss);
+         const uint8_t* rc = my_recv_sl + lay.off;
+         const uint8_t* rs = rc + lay.scale_off;
+         uint8_t* oc = my_send_ag + lay.off;
+@@ -422,11 +453,15 @@ TpSlicedFp8 tp_sliced_begin_fp8(const float* in_local, int rows, int row_elems,
+         tp_sliced_sum_fp8_kernel<256><<<blocks, 256, 0, ss>>>(
+             in_local + (size_t) r0 * row_elems, in2_s, rc, rs, oc, os, nr, row_elems, my_c0, h, sync.rank);
+         cudaEventRecord(static_cast<cudaEvent_t>(sync.sl_sum_ev[s]), ss);
+-        cudaStreamWaitEvent(cp, static_cast<cudaEvent_t>(sync.sl_sum_ev[s]), 0);
+-        cudaMemcpyAsync(peer_recv_ag + lay.off, my_send_ag + lay.off, lay.bytes, cudaMemcpyDefault, cp);
+-        cudaEventRecord(static_cast<cudaEvent_t>(sync.sl_push_ev[s]), cp);
++        cudaStreamWaitEvent(ps, static_cast<cudaEvent_t>(sync.sl_sum_ev[s]), 0);
++        cudaMemcpyAsync(peer_recv_ag + lay.off, my_send_ag + lay.off, lay.bytes, cudaMemcpyDefault, ps);
++        cudaEventRecord(static_cast<cudaEvent_t>(sync.sl_push_ev[s]), ps);
+     }
+     if (!detail::tp_dma_rendezvous(sync, 2, ep)) return p;
++    for (int s = 0; host && s < slices; ++s) {
++        const Fp8SliceLayout lay = fp8_slice_layout(rows, row_elems, slices, s);
++        fetch_ag(sync, s, lay.off, lay.bytes);
++    }
+     p.live = true;
+     return p;
+ }
+@@ -438,7 +473,7 @@ void tp_sliced_slice_fp8(const TpSlicedFp8& p, int s, const TpSync& sync, void*
+     if (p.live) {
+         cudaStream_t cs = static_cast<cudaStream_t>(stream);
+         cudaStreamWaitEvent(cs, static_cast<cudaEvent_t>(sync.sl_sum_ev[s]), 0);
+-        cudaStreamWaitEvent(cs, static_cast<cudaEvent_t>(sync.peer_sl_push_ev[s]), 0);
++        cudaStreamWaitEvent(cs, static_cast<cudaEvent_t>(sync.link == TpLink::Host ? sync.sl_ag_ev[s] : sync.peer_sl_push_ev[s]), 0);
+     }
+     const uint8_t* lo_base = (p.rank == 0 ? p.my_ag : p.peer_ag) + lay.off;
+     const uint8_t* hi_base = (p.rank == 0 ? p.peer_ag : p.my_ag) + lay.off;
+diff --git a/src/models/mistral5/kernels/prefill_tp2_ops_test.cpp b/src/models/mistral5/kernels/prefill_tp2_ops_test.cpp
+index 329db7721..f25cd3a95 100644
+--- a/src/models/mistral5/kernels/prefill_tp2_ops_test.cpp
++++ b/src/models/mistral5/kernels/prefill_tp2_ops_test.cpp
+@@ -216,14 +216,12 @@ void test_tp_sliced_fp8_halves() {
+     int can01 = 0, can10 = 0;
+     CK(cudaDeviceCanAccessPeer(&can01, 0, 1));
+     CK(cudaDeviceCanAccessPeer(&can10, 1, 0));
+-    if (!can01 || !can10) {
+-        std::printf("SKIP test_tp_sliced_fp8_halves: P2P not available between GPU 0 and GPU 1\n");
+-        return;
+-    }
++    const bool p2p = can01 && can10;   // local: without P2P the packed exchange over host memory is checked instead
++    std::printf("test_tp_sliced_fp8_halves over %s\n", p2p ? "P2P" : "host memory");
+     constexpr int64_t kMaxRows = 16383, kMaxW = 3072;
+     bk::TpSync sync[2];
+     std::string err;
+-    if (!bk::tp_sync_alloc(sync, 0, 1, 0, kMaxRows * kMaxW, bk::TpLink::P2P, err, /*sliced_f32=*/true)) {
++    if (!bk::tp_sync_alloc(sync, 0, 1, 0, kMaxRows * kMaxW, p2p ? bk::TpLink::P2P : bk::TpLink::Host, err, /*sliced_f32=*/true, !p2p)) {
+         std::fprintf(stderr, "tp_sync_alloc: %s\n", err.c_str());
+         std::exit(1);
+     }
+diff --git a/src/models/mistral5/kernels/tp_ops.cu b/src/models/mistral5/kernels/tp_ops.cu
+index 416089748..ab808d745 100644
+--- a/src/models/mistral5/kernels/tp_ops.cu
++++ b/src/models/mistral5/kernels/tp_ops.cu
+@@ -18,6 +18,7 @@
+ #include "basalt/kernels/tp_sync.cuh"
+ #include "q8_1_put.cuh"
+ 
++#include <cstdlib>
+ #include <cuda_bf16.h>
+ #include <cuda_runtime.h>
+ 
+@@ -804,7 +805,9 @@ void launch_ar_step(const TpStepArgs& a, const SyncArgs& sa, int rows, bool p2p,
+         else if (!u2) bk::launch_pdl(tp_ar_stream_step_kernel<w, true, false, false>, g, b, 0, cs, a, sa);
+         else bk::launch_pdl(tp_ar_stream_step_kernel<w, true, false, true>, g, b, 0, cs, a, sa);
+     };
+-    if (p2p) go(std::integral_constant<int, kWireBF16>{});
++    // LOCAL EXPERIMENT (not upstream): BASALT_TP_HOST_BF16=1 sends the P2P wire's BF16 over the host link too
++    static const bool host_bf16 = [] { const char* v = std::getenv("BASALT_TP_HOST_BF16"); return v && *v == '1'; }();
++    if (p2p || host_bf16) go(std::integral_constant<int, kWireBF16>{});
+     else go(std::integral_constant<int, kWireF32>{});
+ }
+ }  // namespace
+diff --git a/src/models/mistral5/model.cpp b/src/models/mistral5/model.cpp
+index c964fed82..0d85967fa 100644
+--- a/src/models/mistral5/model.cpp
++++ b/src/models/mistral5/model.cpp
+@@ -111,6 +111,7 @@ Mistral5Model::~Mistral5Model() {
+     if (tp2_) {   // the second card's work on its own thread, then the first card's, then the pair's sync objects
+         tp_abort_all();
+         if (stream_[0]) cudaStreamSynchronize(stream_[0]);
++        tp_prompt_.reset();   // LOCAL: before the streams, an open prompt arena still uses both
+         if (tp_worker_ && tp_worker_->active()) {
+             tp_worker_->run([this] {
+                 if (stream_[1]) cudaStreamSynchronize(stream_[1]);
+@@ -122,13 +123,12 @@ Mistral5Model::~Mistral5Model() {
+             });
+         }
+         batch_[0].reset();
+-        tp_prompt_.reset();
+         for (cudaEvent_t e : {fork_ev_[0], join_ev_[0]})
+             if (e) cudaEventDestroy(e);
+         if (side_[0]) cudaStreamDestroy(side_[0]);
+         if (stream_[0]) cudaStreamDestroy(stream_[0]);
+         tp_experts_.reset();
+-        for (basalt::kernels::TpSync* p : {tp_pf_, tp_mtp_, tp_lat_, tp_dec_}) basalt::kernels::tp_sync_free(p);
++        for (basalt::kernels::TpSync* p : {tp_pf2_, tp_pf_, tp_mtp_, tp_lat_, tp_dec_}) basalt::kernels::tp_sync_free(p);
+         if (tp_worker_ && tp_worker_->active()) {
+             tp_worker_->run([this] {
+                 for (void* p : dev_[1]) cudaFree(p);
+diff --git a/src/models/mistral5/model.hpp b/src/models/mistral5/model.hpp
+index a88182c6c..cf1f8da78 100644
+--- a/src/models/mistral5/model.hpp
++++ b/src/models/mistral5/model.hpp
+@@ -189,6 +189,7 @@ public:
+     basalt::kernels::TpSync& tp_lat(int rank) { return tp_lat_[rank]; }
+     basalt::kernels::TpSync& tp_mtp(int rank) { return tp_mtp_[rank]; }
+     basalt::kernels::TpSync& tp_pf(int rank) { return tp_pf_[rank]; }
++    basalt::kernels::TpSync& tp_pf2(int rank) { return tp_pf2_[rank]; }   // LOCAL EXPERIMENT: the prompt's second lane
+     const basalt::kernels::TpSync& tp_dec(int rank) const { return tp_dec_[rank]; }
+     void tp_abort_all();
+     bool tp_timed_out_any() const;
+@@ -259,6 +260,7 @@ private:
+     basalt::kernels::TpSync tp_lat_[2];
+     basalt::kernels::TpSync tp_mtp_[2];
+     basalt::kernels::TpSync tp_pf_[2];
++    basalt::kernels::TpSync tp_pf2_[2];
+     std::vector<uint8_t> kshard_stage_;   // the K-split products' rows read whole, then split between the cards
+     std::vector<KSplitJob> ksplit_jobs_;
+     uint64_t head_file_off_ = 0;
+diff --git a/src/models/mistral5/model_tp2.cpp b/src/models/mistral5/model_tp2.cpp
+index bf08248d1..c33f88e5b 100644
+--- a/src/models/mistral5/model_tp2.cpp
++++ b/src/models/mistral5/model_tp2.cpp
+@@ -66,11 +66,11 @@ void add_dev_peer(core::LoadPlan& reads, const void* src, int from_device, uint6
+ 
+ void Mistral5Model::tp_abort_all() {
+     tp_gate_.abort();
+-    for (auto* p : {tp_dec_, tp_lat_, tp_mtp_, tp_pf_}) if (p[0].valid()) bk::tp_sync_abort(p[0]);
++    for (auto* p : {tp_dec_, tp_lat_, tp_mtp_, tp_pf_, tp_pf2_}) if (p[0].valid()) bk::tp_sync_abort(p[0]);
+ }
+ 
+ bool Mistral5Model::tp_timed_out_any() const {
+-    for (const auto* p : {tp_dec_, tp_lat_, tp_mtp_, tp_pf_})
++    for (const auto* p : {tp_dec_, tp_lat_, tp_mtp_, tp_pf_, tp_pf2_})
+         if (p[0].valid() && (bk::tp_sync_timed_out(p[0]) || bk::tp_sync_timed_out(p[1]))) return true;
+     return false;
+ }
+@@ -91,6 +91,7 @@ bool Mistral5Model::tp_recover_all(int wait_ms, std::string& err) {
+     rec("latent", tp_lat_);
+     rec("drafter", tp_mtp_);
+     rec("prompt", tp_pf_);
++    rec("prompt lane 2", tp_pf2_);
+     if (ok) tp_gate_.reset();
+     return ok;
+ }
+diff --git a/src/models/mistral5/prompt_tp2.cpp b/src/models/mistral5/prompt_tp2.cpp
+index 9dab31264..011940763 100644
+--- a/src/models/mistral5/prompt_tp2.cpp
++++ b/src/models/mistral5/prompt_tp2.cpp
+@@ -9,9 +9,12 @@
+ #include "basalt/kernels/row_norm.hpp"
+ #include "basalt/log.hpp"
+ #include "models/mistral5/prompt_tp2_sp.hpp"
++#include "models/mistral5/prompt_tp2_solo.hpp"
+ 
+ #include <algorithm>
++#include <chrono>
+ #include <cmath>
++#include <cstdlib>
+ #include <stdexcept>
+ #include <vector>
+ 
+@@ -20,6 +23,24 @@ namespace bk = basalt::kernels;
+ namespace mx = basalt::prefill::mxfp8;
+ using namespace tp_pf;
+ 
++namespace {
++int env_int(const char* name, int def) {
++    const char* v = std::getenv(name);
++    return v && *v ? std::atoi(v) : def;
++}
++// LOCAL EXPERIMENT (not upstream): BASALT_TP_HOST_PACK=1 runs the P2P link's packed prompt exchanges (8-bit residual, BF16
++// latent) over host memory too
++// BASALT_TP_TIMING=1 logs how long a prompt's set-up, passes and clean-up take
++bool timing() { static const bool on = env_int("BASALT_TP_TIMING", 0) == 1; return on; }
++double now_ms() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
++struct Took {
++    const char* what; int n; double t0 = now_ms();
++    ~Took() { if (timing()) basalt::log::info("basalt mistral5", "tensor-mode timing: %s %d rows %.0f ms", what, n, now_ms() - t0); }
++};
++int want_lanes() { static const int n = env_int("BASALT_TP_LANES", 1); return n; }
++bool host_pack() { static const bool on = env_int("BASALT_TP_HOST_PACK", 0) == 1; return on; }
++}  // namespace
++
+ struct TpPrompt {
+     TpRankPf rk[2];
+     int32_t* io_h = nullptr;    // portable pinned [2 * kMaxChunk + kMaxPass * 2 * verify_rows]
+@@ -30,6 +51,26 @@ struct TpPrompt {
+     bool sp_layout = false;     // this arena holds own-row streams + SP planes (FP8-wire P2P prompts)
+     bool warmed = false;        // the sliced / SP exchange kernels are loaded (warm_tp_exchange)
+     bool hold[2] = {false, false};
++    // LOCAL EXPERIMENT (not upstream): BASALT_TP_LANES=2. A pass's chunks take turns on two lanes, each with its own scratch,
++    // stream and exchange, so that one chunk's exchange over the slow link runs beside the next chunk's computing.
++    TpRankPf rk2[2];                 // scratch only; staging, tables, streams and rows stay rk's
++    cudaStream_t st2[2] = {};
++    cudaEvent_t start_ev[2] = {}, state_ev[2][2] = {}, ex_ev[2][2] = {};
++    int lanes = 1;
++    // LOCAL EXPERIMENT (not upstream): BASALT_TP_SOLO_FROM=N. A prompt of N rows or more runs both ranks on the first card.
++    SoloPrompt solo;
++    cudaStream_t stream(const Mistral5Model& m, int r) const { return r == 1 && solo.on ? solo.st : m.stream(r); }
++    // run_pair with rank 1's part on the card it runs on
++    template <class F0, class F1>
++    void pair(Mistral5Model& m, F0&& f0, F1&& f1) {
++        if (!solo.on) { m.tp_worker().run_pair(f0, f1); return; }
++        m.tp_worker().run_pair(f0, [&] { const core::OnDevice on(m.device(0)); f1(); });
++    }
++    void solo_open(bool open) {   // rank 1's twin takes rank 1's place, or gives it back
++        if (solo.on == open) return;
++        std::swap(rk[1], solo.rk);
++        solo.on = open;
++    }
+ };
+ 
+ TpPromptPath::TpPromptPath(Mistral5Model& m) : m_(m) {}
+@@ -38,7 +79,7 @@ TpPromptPath::~TpPromptPath() { destroy(); }
+ 
+ bool TpPromptPath::init(std::string& err) {
+     tp_ = std::make_unique<TpPrompt>();
+-    tp_->fp8_ag = (m_.tp_link() == bk::TpLink::P2P);
++    tp_->fp8_ag = (m_.tp_link() == bk::TpLink::P2P) || host_pack();
+ 
+     auto init_rank = [&](TpRankPf& p, std::string& er) -> bool {
+         int prio_lo = 0, prio_hi = 0;
+@@ -64,9 +105,17 @@ bool TpPromptPath::init(std::string& err) {
+         return true;
+     };
+ 
++    auto init_lane2 = [&](int r, std::string& er) -> bool {
++        bool ok = init_rank(tp_->rk2[r], er) && cudaStreamCreateWithFlags(&tp_->st2[r], cudaStreamNonBlocking) == cudaSuccess;
++        for (cudaEvent_t* e : {&tp_->start_ev[r], &tp_->state_ev[r][0], &tp_->state_ev[r][1], &tp_->ex_ev[r][0], &tp_->ex_ev[r][1]})
++            ok = ok && cudaEventCreateWithFlags(e, cudaEventDisableTiming) == cudaSuccess;
++        if (!ok && er.empty()) er = "cannot create the second prompt lane";
++        return ok;
++    };
+     bool ok0 = false, ok1 = false;
+     std::string e0, e1;
+-    m_.tp_worker().run_pair([&] { ok0 = init_rank(tp_->rk[0], e0); }, [&] { ok1 = init_rank(tp_->rk[1], e1); });
++    m_.tp_worker().run_pair([&] { ok0 = init_rank(tp_->rk[0], e0) && (want_lanes() < 2 || init_lane2(0, e0)); },
++                            [&] { ok1 = init_rank(tp_->rk[1], e1) && (want_lanes() < 2 || init_lane2(1, e1)); });
+     if (!ok0 || !ok1) {
+         err = !ok0 ? e0 : e1;
+         return false;
+@@ -100,28 +149,47 @@ void TpPromptPath::destroy() {
+         p.copy = nullptr;
+         p.moe_st = nullptr;
+     };
++    auto destroy_lane2 = [&](int r) {
++        if (tp_->st2[r]) cudaStreamSynchronize(tp_->st2[r]);
++        destroy_rank(tp_->rk2[r]);
++        for (cudaEvent_t e : {tp_->start_ev[r], tp_->state_ev[r][0], tp_->state_ev[r][1], tp_->ex_ev[r][0], tp_->ex_ev[r][1]})
++            if (e) cudaEventDestroy(e);
++        if (tp_->st2[r]) cudaStreamDestroy(tp_->st2[r]);
++    };
+     if (m_.tp_worker().active()) {
+-        m_.tp_worker().run_pair([&] { destroy_rank(tp_->rk[0]); }, [&] { destroy_rank(tp_->rk[1]); });
++        m_.tp_worker().run_pair([&] { destroy_lane2(0); destroy_rank(tp_->rk[0]); }, [&] { destroy_lane2(1); destroy_rank(tp_->rk[1]); });
+     } else {
+         destroy_rank(tp_->rk[0]);
+     }
++    if (tp_->solo.made || tp_->solo.bad) solo_destroy(m_, tp_->solo);
+     if (tp_->io_h) cudaFreeHost(tp_->io_h);
+     tp_.reset();
+ }
+ 
+-bool TpPromptPath::begin(int rows, bool& windows, std::string& err) {
++bool TpPromptPath::begin(int rows, bool& windows, std::string& err, size_t gs_bytes, size_t conv_bytes) {
+     TpExpertStore* ex = m_.tp_experts();
+-    if (!began_) fit_ = kTpMaxChunk;
++    // LOCAL EXPERIMENT: BASALT_TP_CHUNK_MAX / BASALT_TP_PASS_MAX, smaller chunks sharing a pass borrow less card memory
++    static const int chunk_max = std::clamp(env_int("BASALT_TP_CHUNK_MAX", kTpMaxChunk) / 128 * 128, kMinChunk, (int) kTpMaxChunk);
++    static const int pass_max = std::max(1, env_int("BASALT_TP_PASS_MAX", 4));
++    static const int solo_chunk = std::clamp(env_int("BASALT_TP_SOLO_CHUNK", 4096) / 128 * 128, kMinChunk, (int) kTpMaxChunk);
++    static const int solo_from = env_int("BASALT_TP_SOLO_FROM", 0);
++    const bool want_solo = keep_solo_ || (solo_from > 0 && rows >= solo_from && !no_solo_ && solo_make(m_, tp_->solo, gs_bytes, conv_bytes));
++    keep_solo_ = want_solo;
++    if (!began_) fit_ = want_solo ? solo_chunk : chunk_max;
+     const int want = std::min(fit_, std::max(kMinChunk, (rows + 127) / 128 * 128));
+     // Only reuse prompt tables when TpExpertStore's placement generation is unchanged, and release extra
+     // multi-pass stream buffers if a single-chunk prompt follows a multi-pass prompt (returns ~1.7 GiB to VRAM experts).
+     const bool need_multi_pass = rows > want;
+-    if (began_ && rows_ >= want && tp_->ex_gen == ex->generation() &&
++    if (began_ && want_solo == tp_->solo.on && rows_ >= want && tp_->ex_gen == ex->generation() &&
+         (need_multi_pass || tp_->pass_rows.size() == 1))
+         return true;
+     if (began_ && !end(err)) return false;
++    tp_->solo_open(want_solo);
++    const bool solo = tp_->solo.on;
++    const bk::TpLink link = solo ? bk::TpLink::P2P : m_.tp_link();   // solo: the exchange stays inside one card
++    const Took took{"set-up", rows};
+     rows_ = want;
+-    const bool need_xln = m_.tp_link() != bk::TpLink::P2P;
++    const bool need_xln = link != bk::TpLink::P2P;
+ 
+     const Geometry& g = m_.local_geo();
+     TpWorker& worker = m_.tp_worker();
+@@ -133,18 +201,45 @@ bool TpPromptPath::begin(int rows, bool& windows, std::string& err) {
+     worker.run_pair([&] { s0 = cudaStreamSynchronize(m_.stream(0)) == cudaSuccess; },
+                     [&] { s1 = cudaStreamSynchronize(m_.stream(1)) == cudaSuccess; });
+     if (!s0 || !s1 || !ex->prompt_begin(m_.stream(0), m_.stream(1), worker, err)) {
++        tp_->solo_open(false);
+         if (err.empty()) err = "tensor-mode session stream failed";
+         return false;
+     }
+     worker.run_pair([&] { cudaStreamSynchronize(m_.stream(0)); }, [&] { cudaStreamSynchronize(m_.stream(1)); });
+ 
+     auto free_both = [&] {
+-        worker.run_pair([&] { free_rank_pf(tp_->rk[0]); }, [&] { free_rank_pf(tp_->rk[1]); });
++        tp_->pair(m_, [&] { free_rank_pf(tp_->rk2[0]); free_rank_pf(tp_->rk[0]); }, [&] { free_rank_pf(tp_->rk2[1]); free_rank_pf(tp_->rk[1]); });
++        solo_halt(tp_->solo);
++        if (tp_->solo.mem) { cudaFree(tp_->solo.mem); tp_->solo.mem = nullptr; }
+         bk::tp_sync_free(&m_.tp_pf(0));
++        if (m_.tp_pf2(0).valid()) bk::tp_sync_free(&m_.tp_pf2(0));
++        tp_->lanes = 1;
+         tp_->pass_rows.clear();
+     };
+-    auto fallback = [&] {
++    // A solo set-up that fails with an error gives everything back: the next request must find rank 1 on its own card.
++    struct Undo {
++        std::function<void()> fn;
++        ~Undo() { if (fn) fn(); }
++    } undo;
++    if (solo) undo.fn = [&] {
++        std::string e2;
+         free_both();
++        tp_->solo_open(false);
++        if (!ex->reclaim(worker, e2, true) || !ex->prompt_begin(m_.stream(0), m_.stream(1), worker, e2))
++            basalt::log::warn("basalt mistral5", "tensor-mode solo prompt: clean-up after an error: %s", e2.c_str());
++    };
++    auto fallback = [&]() -> bool {
++        undo.fn = nullptr;
++        free_both();
++        worker.run_pair([&] { cudaGetLastError(); }, [&] { cudaGetLastError(); });   // the handled "out of memory"
++        if (solo) {   // no room on the first card alone: this read goes over both
++            tp_->solo_open(false);
++            basalt::log::info("basalt mistral5", "tensor-mode solo prompt: no room for %d rows on the first card alone", rows);
++            if (!ex->reclaim(worker, err, true)) return false;
++            ex->grow(worker);
++            no_solo_ = true, keep_solo_ = false;   // for the whole request
++            return begin(rows, windows, err, gs_bytes, conv_bytes);
++        }
+         if (!ex->reclaim(worker, err, true)) return false;
+         ex->grow(worker);
+         if (!ex->prompt_begin(m_.stream(0), m_.stream(1), worker, err)) return false;
+@@ -155,8 +250,20 @@ bool TpPromptPath::begin(int rows, bool& windows, std::string& err) {
+     };
+ 
+     // Exact disjoint 50/50 staging count per rank: resident experts stay on their GPU, CPU experts balance to 256/256.
++    // local experiment: rank 1's share on a slow link, a smaller one (BASALT_TP_COLD_LONG) from BASALT_TP_LONG_FROM rows on, where
++    // the exchange fills that link
++    static const int long_from = env_int("BASALT_TP_LONG_FROM", 0), cold_long = env_int("BASALT_TP_COLD_LONG", -1);
++    const int cold1 = long_from > 0 && cold_long >= 0 && rows >= long_from ? std::min(cold_long, NE) : tp_cold_target_r1(NE);
+     auto most_off_pair = [&](int& m0, int& m1) {
+         m0 = m1 = 0;
++        if (solo) {   // every expert the first card does not hold
++            for (int l = 0; l < NL; ++l) {
++                int n = 0;
++                for (int e = 0; e < NE; ++e) n += ex->resident_dev(0, l, e) == nullptr;
++                m0 = std::max(m0, n);
++            }
++            return;
++        }
+         for (int l = 0; l < NL; ++l) {
+             int c0 = 0, c1 = 0, st0 = 0, st1 = 0;
+             for (int e = 0; e < NE; ++e) {
+@@ -165,7 +272,7 @@ bool TpPromptPath::begin(int rows, bool& windows, std::string& err) {
+             }
+             for (int e = 0; e < NE; ++e) {
+                 if (ex->resident_dev(0, l, e) || ex->resident_dev(1, l, e)) continue;
+-                if (c0 <= c1) { ++c0; ++st0; }
++                if (tp_cold_rank(c0, c1, cold1, NE) == 0) { ++c0; ++st0; }
+                 else          { ++c1; ++st1; }
+             }
+             m0 = std::max(m0, st0);
+@@ -176,11 +283,14 @@ bool TpPromptPath::begin(int rows, bool& windows, std::string& err) {
+     // Include extra pass_streams in the borrow target when rows > rows_ so multi-chunk prompts (16K..64K) amortize
+     // cold-expert H2D staging across 2..4 chunks per pass; gracefully step want_p down (4->3->2->1) before shrinking chunk.
+     // Sequence-parallel residual (own-row streams, every pass's chunks) on P2P: credit it in the working set it shrinks.
+-    const bool sp = m_.tp_link() == bk::TpLink::P2P && g.idx_heads <= 4;
++    static const bool solo_sp = env_int("BASALT_TP_SOLO_SP", 0) == 1;
++    const bool sp = link == bk::TpLink::P2P && g.idx_heads <= 4 && (!solo || solo_sp);
++    const uint64_t ranks0 = solo ? 2 : 1;   // the ranks whose buffers are on the first card
++    const uint64_t solo_b = solo ? core::cuda_malloc_bytes(tp_->solo.total) : 0;
+     const uint64_t rbytes = (uint64_t) kStreams * g.n_embd * 4u;
+     auto st_rows = [&](int nr) -> uint64_t { return (uint64_t) (sp ? sp_stream_rows(nr) : nr); };
+     auto init_want_p = [&](int r_chunk) -> int {
+-        return r_chunk < rows ? std::min(kMaxPass, std::min(4, (rows + r_chunk - 1) / r_chunk)) : 1;
++        return r_chunk < rows ? std::min(kMaxPass, std::min(solo ? kMaxPass : pass_max, (rows + r_chunk - 1) / r_chunk)) : 1;
+     };
+     auto target_extra_bytes = [&](int r_chunk, int wp) -> uint64_t {
+         if (r_chunk >= rows || wp <= 1) return 0;
+@@ -191,15 +301,17 @@ bool TpPromptPath::begin(int rows, bool& windows, std::string& err) {
+         }
+         return eb;
+     };
++    // a second lane only for a pass of several chunks
++    auto lane_bytes = [&](int r_chunk) -> uint64_t { return want_lanes() >= 2 && !sp && !solo && rows > r_chunk ? rank_work_bytes(m_, r_chunk, need_xln, sp) : 0; };
+     int want_p = init_want_p(rows_);
+     uint64_t extra_need = target_extra_bytes(rows_, want_p);
+-    uint64_t own = rank_work_bytes(m_, rows_, need_xln, sp) + extra_need + kMargin;
++    uint64_t own = rank_work_bytes(m_, rows_, need_xln, sp) + lane_bytes(rows_) + extra_need + kMargin;
+     int most0 = 0, most1 = 0;
+     most_off_pair(most0, most1);
+     bool did_lend = false;
+     for (int round = 0;; ++round) {
+-        const uint64_t need0 = own + 2 * (uint64_t) most0 * slot;
+-        const uint64_t need1 = own + 2 * (uint64_t) most1 * slot;
++        const uint64_t need0 = ranks0 * own + solo_b + 2 * (uint64_t) most0 * slot;
++        const uint64_t need1 = solo ? 0 : own + 2 * (uint64_t) most1 * slot;
+         size_t free0 = 0, tot0 = 0, free1 = 0, tot1 = 0;
+         bool q0 = false, q1 = false;
+         worker.run_pair([&] { q0 = cudaMemGetInfo(&free0, &tot0) == cudaSuccess; },
+@@ -216,7 +328,7 @@ bool TpPromptPath::begin(int rows, bool& windows, std::string& err) {
+         if (!lent && want_p > 1) {
+             --want_p;
+             extra_need = target_extra_bytes(rows_, want_p);
+-            own = rank_work_bytes(m_, rows_, need_xln, sp) + extra_need + kMargin;
++            own = rank_work_bytes(m_, rows_, need_xln, sp) + lane_bytes(rows_) + extra_need + kMargin;
+             round = -1;
+             continue;
+         }
+@@ -225,7 +337,7 @@ bool TpPromptPath::begin(int rows, bool& windows, std::string& err) {
+             basalt::log::info("basalt mistral5", "tensor-mode prompt path: chunks of %d rows", rows_);
+             want_p = init_want_p(rows_);
+             extra_need = target_extra_bytes(rows_, want_p);
+-            own = rank_work_bytes(m_, rows_, need_xln, sp) + extra_need + kMargin;
++            own = rank_work_bytes(m_, rows_, need_xln, sp) + lane_bytes(rows_) + extra_need + kMargin;
+             round = -1;
+             continue;
+         }
+@@ -238,12 +350,12 @@ bool TpPromptPath::begin(int rows, bool& windows, std::string& err) {
+     if ((most0 > 0 || most1 > 0) && rows_ < rows) {
+         size_t free0 = 0, tot0 = 0, free1 = 0, tot1 = 0;
+         worker.run_pair([&] { cudaMemGetInfo(&free0, &tot0); }, [&] { cudaMemGetInfo(&free1, &tot1); });
+-        const uint64_t base_own = rank_work_bytes(m_, rows_, need_xln, sp) + kMargin;
+-        const uint64_t need0 = floor + base_own + 2 * (uint64_t) most0 * slot;
++        const uint64_t base_own = rank_work_bytes(m_, rows_, need_xln, sp) + lane_bytes(rows_) + kMargin;
++        const uint64_t need0 = floor + ranks0 * base_own + solo_b + 2 * (uint64_t) most0 * slot;
+         const uint64_t need1 = floor + base_own + 2 * (uint64_t) most1 * slot;
+         const uint64_t sp0 = free0 > need0 ? free0 - need0 : 0;
+         const uint64_t sp1 = free1 > need1 ? free1 - need1 : 0;
+-        uint64_t spare = std::min(sp0, sp1);
++        uint64_t spare = solo ? sp0 / 2 : std::min(sp0, sp1);
+         const uint64_t io_bytes = (uint64_t) 2 * rows_ * 4;
+         for (int s = 1; s < kMaxPass && (int64_t) s * rows_ < rows; ++s) {
+             const int need_r = (int) std::min<int64_t>(rows_, rows - (int64_t) s * rows_);
+@@ -260,25 +372,57 @@ bool TpPromptPath::begin(int rows, bool& windows, std::string& err) {
+     }
+ 
+     // Allocate TP=2 prompt sliced all-reduce sync pair (SP sizes for exact Q8_0 receive half, >= 5/8 rows_ * E).
+-    if (!bk::tp_sync_alloc(&m_.tp_pf(0), m_.device(0), m_.device(1), 0, tp_pf_sync_elems(rows_, g.n_embd, sp),
+-                           m_.tp_link(), err, /*sliced_f32=*/true)) {
++    if (!bk::tp_sync_alloc(&m_.tp_pf(0), m_.device(0), solo ? m_.device(0) : m_.device(1), 0, tp_pf_sync_elems(rows_, g.n_embd, sp),
++                           link, err, /*sliced_f32=*/true, host_pack())) {
+         return fallback();
+     }
++    if (solo) {
++        SoloPrompt& so = tp_->solo;
++        if (solo_test_fail(1) || cudaMalloc((void**) &so.mem, so.total) != cudaSuccess) {
++            cudaGetLastError();
++            so.mem = nullptr;
++            return fallback();
++        }
++        so.loaded = false;
++        solo_bind(m_, so, so.mem);
++        so.gs = reinterpret_cast<float*>(so.mem + so.gs_off);
++        so.gconv = reinterpret_cast<float*>(so.mem + so.conv_off);
++    }
+ 
+     tp_->sp_layout = sp;
+     cudaError_t st0 = cudaSuccess, st1 = cudaSuccess;
+-    worker.run_pair([&] { st0 = alloc_rank_pf(m_, tp_->rk[0], rows_, most0, need_xln, sp); },
++    tp_->pair(m_, [&] { st0 = alloc_rank_pf(m_, tp_->rk[0], rows_, most0, need_xln, sp); },
+                     [&] { st1 = alloc_rank_pf(m_, tp_->rk[1], rows_, most1, need_xln, sp); });
++    if (solo && solo_test_fail(4)) st1 = cudaErrorMemoryAllocation;
+     if (st0 != cudaSuccess || st1 != cudaSuccess) {
+         const cudaError_t ce = st0 != cudaSuccess ? st0 : st1;
+         if (ce == cudaErrorMemoryAllocation) return fallback();
+-        free_both();
++        if (!solo) free_both();   // solo: `undo` does it
+         err = std::string("cannot prepare tensor-mode prompt buffers: ") + cudaGetErrorString(ce);
+         return false;
+     }
+-    if (sp) sp_init_peer_ab(m_, tp_->rk[0], tp_->rk[1], rows_);
+-    if (!tp_->warmed) warm_tp_exchange(m_, tp_->rk[0], tp_->rk[1]);   // before any start_rank_pf H2D
+-    tp_->warmed = true;
++    if (lane_bytes(rows_) > 0) {
++        // the second lane is optional: without room for it the pass runs on one lane
++        std::string le;
++        cudaError_t l0 = cudaSuccess, l1 = cudaSuccess;
++        if (bk::tp_sync_alloc(&m_.tp_pf2(0), m_.device(0), m_.device(1), 0, tp_pf_sync_elems(rows_, g.n_embd, sp), m_.tp_link(), le,
++                              /*sliced_f32=*/true, host_pack())) {
++            worker.run_pair([&] { l0 = alloc_rank_pf(m_, tp_->rk2[0], rows_, 0, need_xln, sp); },
++                            [&] { l1 = alloc_rank_pf(m_, tp_->rk2[1], rows_, 0, need_xln, sp); });
++            if (l0 == cudaSuccess && l1 == cudaSuccess) tp_->lanes = 2;
++        }
++        if (tp_->lanes < 2) {
++            worker.run_pair([&] { cudaGetLastError(); free_rank_pf(tp_->rk2[0]); }, [&] { cudaGetLastError(); free_rank_pf(tp_->rk2[1]); });
++            if (m_.tp_pf2(0).valid()) bk::tp_sync_free(&m_.tp_pf2(0));
++        }
++    }
++    if (sp && solo) {
++        if (!solo_init_peer_ab(m_, tp_->solo, tp_->rk[0], tp_->rk[1], rows_)) return fallback();
++    } else if (sp) sp_init_peer_ab(m_, tp_->rk[0], tp_->rk[1], rows_);
++    if (!tp_->warmed && !solo) {
++        warm_tp_exchange(m_, tp_->rk[0], tp_->rk[1]);   // before any start_rank_pf H2D
++        tp_->warmed = true;
++    }
+ 
+     for (int r = 0; r < 2; ++r) {
+         tp_->rk[r].pass_streams.assign(1, tp_->rk[r].w.streams);
+@@ -289,7 +433,7 @@ bool TpPromptPath::begin(int rows, bool& windows, std::string& err) {
+         bool ok0 = true, ok1 = true;
+         void *sb0 = nullptr, *sb1 = nullptr;
+         int32_t *io0 = nullptr, *io1 = nullptr;
+-        worker.run_pair(
++        tp_->pair(m_,
+             [&] {
+                 sb0 = core::device_take(tp_->rk[0].bufs, (size_t) (st_rows(nr) * rbytes), ok0);
+                 io0 = ok0 ? (int32_t*) core::device_take(tp_->rk[0].bufs, (size_t) 2 * rows_ * 4, ok0) : nullptr;
+@@ -327,7 +471,7 @@ bool TpPromptPath::begin(int rows, bool& windows, std::string& err) {
+         // Pass 1: assign resident experts to their owning rank.
+         for (int e = 0; e < NE; ++e) {
+             const uint8_t* d0 = ex->resident_dev(0, l, e);
+-            const uint8_t* d1 = ex->resident_dev(1, l, e);
++            const uint8_t* d1 = solo ? nullptr : ex->resident_dev(1, l, e);
+             if (d0) {
+                 ++c0;
+                 mask[0][(size_t) l * NE + e] = 1;
+@@ -342,13 +486,13 @@ bool TpPromptPath::begin(int rows, bool& windows, std::string& err) {
+         }
+         // Pass 2: balance remaining RAM experts across R0 and R1 (exact 256/256 total when both <= 256 resident).
+         for (int e = 0; e < NE; ++e) {
+-            if (ex->resident_dev(0, l, e) || ex->resident_dev(1, l, e)) continue;
+-            const int r = (c0 <= c1) ? 0 : 1;
++            if (ex->resident_dev(0, l, e) || (!solo && ex->resident_dev(1, l, e))) continue;
++            const int r = solo ? 0 : tp_cold_rank(c0, c1, cold1, NE);
+             int& kr = (r == 0) ? k0 : k1;
+             if (r == 0) ++c0; else ++c1;
+             const uint8_t* hb = ex->host_blob(l, e);
+             if (!hb) {
+-                free_both();
++                if (!solo) free_both();   // solo: `undo` does it
+                 err = "tensor-mode prompt: expert " + std::to_string(e) + " of layer " + std::to_string(l) + " has no RAM blob";
+                 return false;
+             }
+@@ -363,15 +507,16 @@ bool TpPromptPath::begin(int rows, bool& windows, std::string& err) {
+     bool u0 = false, u1 = false;
+     auto upload_tabs = [&](int r) -> bool {
+         TpRankPf& p = tp_->rk[r];
+-        const cudaStream_t st = m_.stream(r);
++        const cudaStream_t st = tp_->stream(m_, r);
+         return cudaMemcpyAsync((void*) p.up_ptrs, up[r].data(), up[r].size() * sizeof(void*), cudaMemcpyHostToDevice, st) == cudaSuccess &&
+                cudaMemcpyAsync((void*) p.dn_ptrs, dn[r].data(), dn[r].size() * sizeof(void*), cudaMemcpyHostToDevice, st) == cudaSuccess &&
+                cudaMemcpyAsync(p.pf_mask, mask[r].data(), mask[r].size(), cudaMemcpyHostToDevice, st) == cudaSuccess &&
+                cudaStreamSynchronize(st) == cudaSuccess;
+     };
+-    worker.run_pair([&] { u0 = upload_tabs(0); }, [&] { u1 = upload_tabs(1); });
++    tp_->pair(m_, [&] { u0 = upload_tabs(0); }, [&] { u1 = upload_tabs(1); });
++    if (solo && solo_test_fail(2)) u1 = false;
+     if (!u0 || !u1) {
+-        free_both();
++        if (!solo) free_both();   // solo: `undo` does it
+         err = "cannot write tensor-mode prompt expert tables";
+         return false;
+     }
+@@ -380,26 +525,36 @@ bool TpPromptPath::begin(int rows, bool& windows, std::string& err) {
+     const char* res_mode = tp_->fp8_ag ? "FP8" : "BF16";
+     const char* lat_mode = tp_->fp8_ag ? "BF16" : "FP32";
+     basalt::log::info("basalt mistral5",
+-                      "tensor-mode prompt path: %d-row chunks, pass=%zu, staging %d/%d cold experts/layer (lat=%s, res=%s AG, streams=FP32, route=2pass, sp=%s)",
+-                      rows_, tp_->pass_rows.size(), most0, most1, lat_mode, res_mode, sp ? "on" : "off");
++                      "tensor-mode prompt path%s: %d-row chunks, pass=%zu, lanes=%d, staging %d/%d cold experts/layer (lat=%s, res=%s AG, streams=FP32, route=2pass, sp=%s)",
++                      solo ? " (first card alone)" : "", rows_, tp_->pass_rows.size(), tp_->lanes, most0, most1, lat_mode, res_mode, sp ? "on" : "off");
+     tp_->ex_gen = ex->generation();
+     began_ = true;
++    undo.fn = nullptr;
+     return true;
+ }
+ 
+ bool TpPromptPath::end(std::string& err) {
+     if (!began_) return true;
+     began_ = false;
++    const Took took{"clean-up", rows_};
+     TpWorker& worker = m_.tp_worker();
+     auto cleanup = [&](int r) {
+-        cudaStreamSynchronize(m_.stream(r));
++        cudaStreamSynchronize(tp_->stream(m_, r));
+         if (tp_->rk[r].moe_st) cudaStreamSynchronize(tp_->rk[r].moe_st);
+         if (tp_->rk[r].copy) cudaStreamSynchronize(tp_->rk[r].copy);
++        if (tp_->st2[r]) cudaStreamSynchronize(tp_->st2[r]);
++        if (tp_->rk2[r].moe_st) cudaStreamSynchronize(tp_->rk2[r].moe_st);
++        free_rank_pf(tp_->rk2[r]);
+         free_rank_pf(tp_->rk[r]);
+     };
+-    if (worker.active()) worker.run_pair([&] { cleanup(0); }, [&] { cleanup(1); });
++    solo_halt(tp_->solo);
++    if (worker.active()) tp_->pair(m_, [&] { cleanup(0); }, [&] { cleanup(1); });
+     else cleanup(0);
+     bk::tp_sync_free(&m_.tp_pf(0));
++    if (m_.tp_pf2(0).valid()) bk::tp_sync_free(&m_.tp_pf2(0));
++    if (tp_->solo.mem) { cudaFree(tp_->solo.mem); tp_->solo.mem = nullptr; }
++    tp_->solo_open(false);
++    tp_->lanes = 1;
+     tp_->pass_rows.clear();
+     TpExpertStore* ex = m_.tp_experts();
+     if (!ex) return true;
+@@ -415,10 +570,35 @@ bool TpPromptPath::end(std::string& err) {
+ 
+ bool TpPromptPath::run_pass(Session& sess, const int32_t* tokens, int& rows, int64_t pos0,
+                             const std::function<bool()>& stop_fn, bool& windows, std::string& err) {
+-    if (!begin(rows, windows, err)) return false;
++    const size_t gs_bytes = sess.gs_floats_ * 4;
++    const size_t conv_bytes = (size_t) m_.local_geo().gdp_layers() * (m_.local_geo().gdp.conv - 1) * m_.local_geo().gdp.conv_cols() * 4;
++    if (!begin(rows, windows, err, gs_bytes, conv_bytes)) return false;
+     if (windows) return true;
+ 
++    const Took took{"pass", rows};
+     const int R = rows_;
++    const bool solo = tp_->solo.on;
++    if (solo) {   // more rows than a pass holds: equal passes, as each streams every expert
++        const int64_t cap = (int64_t) R * (int64_t) tp_->pass_rows.size();
++        if (rows > cap) {
++            const int64_t n = (rows + cap - 1) / cap;
++            rows = (int) std::min<int64_t>(rows, ((rows + n - 1) / n + R - 1) / R * R);
++        }
++        // settle() may have queued a reset of rank 1's state on its stream
++        bool idle = false;
++        m_.tp_worker().run([&] { idle = cudaStreamSynchronize(sess.r1_.stream) == cudaSuccess; });
++        if (!idle || !solo_cross_copy(m_, tp_->solo, tp_->solo.gs, sess.r1_.gs, gs_bytes, false) ||
++            !solo_cross_copy(m_, tp_->solo, tp_->solo.gconv, sess.r1_.gconv, conv_bytes, false)) {
++            err = "tensor-mode solo prompt: the second card's state did not copy";
++            return false;
++        }
++        // after the state: both go through the same pinned ring
++        if (!tp_->solo.loaded) solo_start_carry(m_, tp_->solo);
++    }
++    struct Halt {   // whatever ends the pass early also ends the carrying of the weights
++        SoloPrompt* s;
++        ~Halt() { if (s) solo_halt(*s); }
++    } halt{solo ? &tp_->solo : nullptr};
+     int S = 0, cap_rows = 0;
+     while (S < (int) tp_->pass_rows.size() && cap_rows < rows) {
+         const int take = std::min(R, rows - cap_rows);
+@@ -450,13 +630,13 @@ bool TpPromptPath::run_pass(Session& sess, const int32_t* tokens, int& rows, int
+     }
+ 
+     // Wait for any prior pass's async MTP bridge copies before overwriting tp_->mtp_io_h.
+-    m_.tp_worker().run_pair([&] { cudaEventSynchronize(tp_->rk[0].mtp_staged); },
++    tp_->pair(m_, [&] { cudaEventSynchronize(tp_->rk[0].mtp_staged); },
+                             [&] { cudaEventSynchronize(tp_->rk[1].mtp_staged); });
+     // Stage all chunks of this pass into both ranks' pass_io & streams before parallel block execution.
+     for (int s = 0; s < S; ++s) {
+         const int nr = n_of(s);
+         const int64_t p0 = at(s);
+-        m_.tp_worker().run_pair([&] { cudaEventSynchronize(tp_->rk[0].staged); },
++        tp_->pair(m_, [&] { cudaEventSynchronize(tp_->rk[0].staged); },
+                                 [&] { cudaEventSynchronize(tp_->rk[1].staged); });
+         for (int i = 0; i < nr; ++i) {
+             tp_->io_h[i] = tokens[(size_t) s * R + i];
+@@ -467,7 +647,7 @@ bool TpPromptPath::run_pass(Session& sess, const int32_t* tokens, int& rows, int
+         b_io[vr] = (int32_t) (p0 - 1);
+         auto stage_rank = [&](int r) {
+             TpRankPf& p = tp_->rk[r];
+-            const cudaStream_t st = m_.stream(r);
++            const cudaStream_t st = tp_->stream(m_, r);
+             p.w.streams = static_cast<float*>(p.pass_streams[(size_t) s]);
+             p.w.io = p.pass_io[(size_t) s];
+             cudaMemcpyAsync(p.w.io, tp_->io_h, (size_t) nr * 4, cudaMemcpyHostToDevice, st);
+@@ -479,22 +659,31 @@ bool TpPromptPath::run_pass(Session& sess, const int32_t* tokens, int& rows, int
+             else
+                 embed_streams(m_.embedding(), p.w.io, nr, E, p.w.streams, st);
+         };
+-        m_.tp_worker().run_pair([&] { stage_rank(0); }, [&] { stage_rank(1); });
++        tp_->pair(m_, [&] { stage_rank(0); }, [&] { stage_rank(1); });
+     }
+ 
+     auto run_rank = [&](int rank, const std::function<bool()>& sync_stop, std::string& er) -> bool {
++        const core::OnDevice on_card(m_.device(solo ? 0 : rank));
++        const bool twin = solo && rank == 1;   // rank 1 beside rank 0 on the first card
+         TpRankPf& p = tp_->rk[rank];
+-        const cudaStream_t st = m_.stream(rank);
++        TpRankPf& p0 = p;
++        const cudaStream_t st = tp_->stream(m_, rank), st0 = st;
+         const bk::TpSync& sync = m_.tp_pf(rank);
+-        const auto& blocks = m_.blocks(rank);
+-        const auto& caches = rank == 0 ? sess.caches_ : sess.r1_.caches;
+-        float* rgs = rank == 0 ? sess.gs_ : sess.r1_.gs;
+-        float* rgconv = rank == 0 ? sess.gconv_ : sess.r1_.gconv;
++        const int lanes = S > 1 ? tp_->lanes : 1;
++        const auto& blocks = twin ? tp_->solo.blocks : m_.blocks(rank);
++        const auto& caches = rank == 0 || twin ? sess.caches_ : sess.r1_.caches;   // both ranks write the same cells
++        float* rgs = rank == 0 ? sess.gs_ : twin ? tp_->solo.gs : sess.r1_.gs;
++        float* rgconv = rank == 0 ? sess.gconv_ : twin ? tp_->solo.gconv : sess.r1_.gconv;
+         float* rh_last = rank == 0 ? sess.h_last_ : sess.r1_.h_last;
+         const SdsaCache& mc = rank == 0 ? sess.mtp_cache_ : sess.r1_.mtp_cache;
+         const bool fp8_ag = tp_->fp8_ag;
+ 
+         try {
++            // without the sequence-parallel path a block's products may start one block early: all weights first
++            if (twin && !sp && !tp_->solo.loaded && !solo_wait_block(tp_->solo, tp_->solo.n_blocks - 1, st)) {
++                er = "a solo prompt's weights did not arrive";
++                return false;
++            }
+             int first_moe_bi = -1;
+             for (int i = 0; i < (int) blocks.size(); ++i)
+                 if (blocks[(size_t) i].moe.layer >= 0) { first_moe_bi = i; break; }
+@@ -502,9 +691,24 @@ bool TpPromptPath::run_pass(Session& sess, const int32_t* tokens, int& rows, int
+             if (pf_start_bi == 0) start_rank_pf(m_, p, st);
+             bool pre_read = false, pre_routed = false, pre_ab = false;
+             const auto run_block = [&](int bi, int s, int nr, int64_t kb, int64_t pos_end, bool hold_stage) {
+-                float* cur_streams = static_cast<float*>(p.pass_streams[(size_t) s]);
++                const int lane = lanes == 2 ? (s & 1) : 0;
++                TpRankPf& p = lane ? tp_->rk2[rank] : p0;
++                const cudaStream_t st = lane ? tp_->st2[rank] : st0;
++                const bk::TpSync& sync = lane ? m_.tp_pf2(rank) : m_.tp_pf(rank);
++                // the chunk before (on the other lane) must have left its state / cache rows of this block
++                const auto after_state = [&] { if (lanes == 2 && s > 0) cudaStreamWaitEvent(st, tp_->state_ev[rank][1 - lane], 0); };
++                const auto state_done = [&] { if (lanes == 2) cudaEventRecord(tp_->state_ev[rank][lane], st); };
++                // a layer's staged experts are free once every chunk's products have run, on either lane
++                const auto experts_done = [&](int l, cudaStream_t on, bool last) {
++                    if (!p0.staging) return;
++                    if (!last) { if (lanes == 2) cudaEventRecord(tp_->ex_ev[rank][lane], on); return; }
++                    if (lanes == 2 && s > 0) cudaStreamWaitEvent(on, tp_->ex_ev[rank][1 - lane], 0);
++                    cudaEventRecord(p0.done[l & 1], on);
++                    if (l + 2 < g.n_moe) issue_rank_pf(m_, p0, l + 2);
++                };
++                float* cur_streams = static_cast<float*>(p0.pass_streams[(size_t) s]);
+                 p.w.streams = cur_streams;
+-                p.w.io = p.pass_io[(size_t) s];
++                p.w.io = p0.pass_io[(size_t) s];
+                 Work& w = p.w;
+                 const int32_t* pos = w.io + w.R;
+                 const BlockWeights& b = blocks[(size_t) bi];
+@@ -513,13 +717,13 @@ bool TpPromptPath::run_pass(Session& sess, const int32_t* tokens, int& rows, int
+                 const bool has_next = next_bi < (int) blocks.size();
+                 const bool same_chunk_next = (S == 1);
+                 const int next_nr = has_next ? n_of(next_s) : 0;
+-                const bool can_preload_next = has_next && next_nr == nr;
++                const bool can_preload_next = has_next && next_nr == nr && lanes == 1;
+                 const bool can_preroute_next = can_preload_next && blocks[(size_t) next_bi].moe.layer >= 0;
+                 const bool can_preab_next = can_preload_next && blocks[(size_t) next_bi].b.kind == Kind::Gdp;
+                 const bool fuse_readout = same_chunk_next && !has_next;
+                 auto next_reads_spec = [&](PfStreamRead (&nr_out)[2]) -> int {
+                     if (fuse_readout) {
+-                        nr_out[0] = {{m_.readout(rank), m_.output_norm(rank), w.hn, nullptr, nullptr, nullptr}, nullptr};
++                        nr_out[0] = {{m_.readout(twin ? 0 : rank), m_.output_norm(twin ? 0 : rank), w.hn, nullptr, nullptr, nullptr}, nullptr};
+                         return 1;
+                     }
+                     if (!can_preload_next) return 0;
+@@ -556,7 +760,7 @@ bool TpPromptPath::run_pass(Session& sess, const int32_t* tokens, int& rows, int
+                             }
+                             sr[j].out_mxfp8 = nullptr;
+                         }
+-                        stream_step_pf(stream_row_ptr(p.pass_streams[(size_t) next_s], r0, E), nullptr, nullptr, nullptr,
++                        stream_step_pf(stream_row_ptr(p0.pass_streams[(size_t) next_s], r0, E), nullptr, nullptr, nullptr,
+                                        nullptr, g.max_forget, sr, next_nn, eps, sn, E, st);
+                     }
+                     if (can_preroute_next) {
+@@ -567,7 +771,7 @@ bool TpPromptPath::run_pass(Session& sess, const int32_t* tokens, int& rows, int
+                         route_pf(g, p, w.xr + (size_t) r0 * E, sn, nb.moe.router.w, nb.moe.bias, ra, nb.moe.lat_down.w,
+                                  w.rlog + (size_t) r0 * NE, w.ids + (size_t) r0 * k, w.rw + (size_t) r0 * k,
+                                  w.lat + (size_t) r0 * LT, st, p.xb + (size_t) r0 * E);
+-                        split_peer_ids(w.ids + (size_t) r0 * k, p.pf_mask + (size_t) nb.moe.layer * NE,
++                        split_peer_ids(w.ids + (size_t) r0 * k, p0.pf_mask + (size_t) nb.moe.layer * NE,
+                                        p.ids_skip + (size_t) r0 * k, p.ids_mine + (size_t) r0 * k, sn * k, st);
+                     }
+                     if (can_preab_next) {
+@@ -628,19 +832,16 @@ bool TpPromptPath::run_pass(Session& sess, const int32_t* tokens, int& rows, int
+                         ra.gate = bk::RouterGate::Sigmoid;
+                         route_pf(g, p, w.xr, nr, b.moe.router.w, b.moe.bias, ra, b.moe.lat_down.w, w.rlog, w.ids, w.rw,
+                                  w.lat, st, did_rd ? p.xb : nullptr);
+-                        split_peer_ids(w.ids, p.pf_mask + (size_t) l * NE, p.ids_skip, p.ids_mine, nr * k, st);
++                        split_peer_ids(w.ids, p0.pf_mask + (size_t) l * NE, p.ids_skip, p.ids_mine, nr * k, st);
+                     }
+                     mx::quantize_tokens(w.lat, nr, LT, LT, p.xq_lat, st);
+                     if (!defer_gdp_moe) {
+-                        if (p.staging) cudaStreamWaitEvent(st, p.copied[l & 1], 0);
++                        if (p0.staging) cudaStreamWaitEvent(st, p0.copied[l & 1], 0);
+                         const bool colmajor_dn = m_.tp_experts() && m_.tp_experts()->sparse_down();
+-                        expert_products(g, p.eb, reinterpret_cast<const unsigned long long*>(p.up_ptrs + (size_t) l * NE),
+-                                        reinterpret_cast<const unsigned long long*>(p.dn_ptrs + (size_t) l * NE),
++                        if (!twin) expert_products(g, p.eb, reinterpret_cast<const unsigned long long*>(p0.up_ptrs + (size_t) l * NE),
++                                        reinterpret_cast<const unsigned long long*>(p0.dn_ptrs + (size_t) l * NE),
+                                         p.xq_lat, nr, p.ids_mine, nr, (int64_t) nr * k, w.ex_rows, st, colmajor_dn);
+-                        if (p.staging && !hold_stage) {
+-                            cudaEventRecord(p.done[l & 1], st);
+-                            if (l + 2 < g.n_moe) issue_rank_pf(m_, p, l + 2);
+-                        }
++                        experts_done(l, st, !hold_stage);
+                         start_lat_ar(w.ex_rows);
+                     }
+                 } else {
+@@ -707,6 +908,7 @@ bool TpPromptPath::run_pass(Session& sess, const int32_t* tokens, int& rows, int
+                     if (!ab_already) bf16_pf(p, b.gdp.ab.w, abw, E, w.xa, nr, w.ab, lab, st, 0, xa_bf16_ready ? p.xb : nullptr);
+                     float* st_ptr = rgs + (size_t) b.state * sf;
+                     float* cst = rgconv + (size_t) b.state * (gs.conv - 1) * cc;
++                    after_state();
+                     gdp_conv_prep_gram_prompt(w.proj, P, b.gdp.conv, cst, nr, gs, w.conv, nullptr, w.ab, lab,
+                                               b.gdp.a_log, b.gdp.dt_bias, st);
+                     gdp_conv_commit(w.proj, P, 0, cst, 1, nr, gs, st);
+@@ -718,24 +920,23 @@ bool TpPromptPath::run_pass(Session& sess, const int32_t* tokens, int& rows, int
+                         // dead_pool buffers (xr, xa, upd, routed, latn, xq, xb) are all dead here; w.gn is separate.
+                         cudaEventRecord(p.fork_ev, st);
+                         cudaStreamWaitEvent(p.moe_st, p.fork_ev, 0);
+-                        if (p.staging) cudaStreamWaitEvent(p.moe_st, p.copied[l & 1], 0);
++                        if (p0.staging) cudaStreamWaitEvent(p.moe_st, p0.copied[l & 1], 0);
+                         ExpertBufs eb_gdp = p.eb;
+                         eb_gdp.xq_h = p.gdp_xq_h;
+                         const bool colmajor_dn = m_.tp_experts() && m_.tp_experts()->sparse_down();
+-                        expert_products(g, eb_gdp, reinterpret_cast<const unsigned long long*>(p.up_ptrs + (size_t) l * NE),
+-                                        reinterpret_cast<const unsigned long long*>(p.dn_ptrs + (size_t) l * NE),
++                        if (!twin) expert_products(g, eb_gdp, reinterpret_cast<const unsigned long long*>(p0.up_ptrs + (size_t) l * NE),
++                                        reinterpret_cast<const unsigned long long*>(p0.dn_ptrs + (size_t) l * NE),
+                                         p.xq_lat, nr, p.ids_mine, nr, (int64_t) nr * k, p.gdp_ex_rows, p.moe_st,
+                                         colmajor_dn);
+-                        if (p.staging && !hold_stage) {
+-                            cudaEventRecord(p.done[l & 1], p.moe_st);
+-                            if (l + 2 < g.n_moe) issue_rank_pf(m_, p, l + 2);
+-                        }
+                         cudaEventRecord(p.moe_done, p.moe_st);
++                        experts_done(l, p.moe_st, !hold_stage);
+                         gdp_scan_tc_tp2(w.conv, w.ab, lab, st_ptr, st_ptr, nr, gs, w.go, st, w.gn, gn_bytes);
++                        state_done();
+                         cudaStreamWaitEvent(st, p.moe_done, 0);
+                         start_lat_ar(p.gdp_ex_rows);
+                     } else {
+                         gdp_scan_tc_tp2(w.conv, w.ab, lab, st_ptr, st_ptr, nr, gs, w.go, st, w.gn, gn_bytes);
++                        state_done();
+                     }
+                     finish_lat();
+                     const int64_t out_k = b.gdp.out.K;
+@@ -761,6 +962,8 @@ bool TpPromptPath::run_pass(Session& sess, const int32_t* tokens, int& rows, int
+                     const float head_scale = 1.0f / (std::sqrt((float) g.idx_dim) * std::sqrt((float) H));
+                     kv_store(w.proj + qd, w.proj + qd + g.head_dim, ld, pos, nr, sc, st);
+                     idx_prepare(w.iq, w.kw, kwr, sw.k_norm, sw.k_norm_b, g.idx_eps, pos, nr, H, head_scale, sc, w.qf, w.qw, st);
++                    after_state();
++                    state_done();
+                     uint32_t* k_panels = nullptr;
+                     float* q_panels = nullptr;
+                     prepare_tp_idx_panels(g, w, sc, pos_end, w.qf, nr, H, nullptr, 0, k_panels, q_panels, st);
+@@ -808,7 +1011,12 @@ bool TpPromptPath::run_pass(Session& sess, const int32_t* tokens, int& rows, int
+             };
+ 
+             SpCtx c{m_, p, tp_->rk[1 - rank], rank, st, sync, bk::TpSpPlan{}, 0, 0, rgs, rgconv, caches};
++            if (twin) c.weights = [&](int b) { return solo_wait_block(tp_->solo, b, st); };
+             if (sp && !sp_run_blocks(c, blocks, pf_start_bi, sp_plans, sp_kbs, sp_pos_ends, sync_stop, er)) return false;
++            if (lanes == 2) {   // the rows and embeddings of every chunk were written on this rank's own stream
++                cudaEventRecord(tp_->start_ev[rank], st);
++                cudaStreamWaitEvent(tp_->st2[rank], tp_->start_ev[rank], 0);
++            }
+             for (int bi = 0; !sp && bi < (int) blocks.size(); ++bi) {
+                 if (sync_stop()) {
+                     er = "cancelled";
+@@ -819,14 +1027,24 @@ bool TpPromptPath::run_pass(Session& sess, const int32_t* tokens, int& rows, int
+                     const int nr = n_of(s);
+                     const int64_t pos_end = at(s) + nr;
+                     const int64_t kb = sess.keys_of(pos_end - 1);
++                    if (twin && s == 0 && !solo_wait_block(tp_->solo, bi, st)) {
++                        er = "a solo prompt's weights did not arrive";
++                        return false;
++                    }
+                     run_block(bi, s, nr, kb, pos_end, s + 1 < S);
+                 }
+             }
+ 
++            if (lanes == 2) {
++                cudaEventRecord(tp_->start_ev[rank], tp_->st2[rank]);
++                cudaStreamWaitEvent(st, tp_->start_ev[rank], 0);
++            }
++
+             // Final readout and local MTP cache history (replicated eh_proj + local sdsa_keys -> zero cross-GPU sync).
+             int64_t local_mtp_next = sess.mtp_next_;
+-            for (int s = 0; s < S; ++s) {
++            for (int s = 0; s < S && (!twin || sp); ++s) {
+                 if (S != 1 && sp) sp_readout(c, s, sp_plans, sp_kbs, sp_pos_ends);   // sets this chunk's streams / io
++                if (twin) continue;   // rank 0's readout and MTP cells serve the second card too
+                 p.w.streams = static_cast<float*>(p.pass_streams[(size_t) s]);
+                 p.w.io = p.pass_io[(size_t) s];
+                 Work& w = p.w;
+@@ -889,6 +1107,7 @@ bool TpPromptPath::run_pass(Session& sess, const int32_t* tokens, int& rows, int
+         [] {},
+         [&](int) { m_.tp_abort_all(); },
+         [&](std::string& de) -> bool {
++            if (solo) solo_halt(tp_->solo);
+             bool d0 = false, d1 = false;
+             m_.tp_worker().run_pair([&] { d0 = cudaDeviceSynchronize() == cudaSuccess; },
+                                     [&] { d1 = cudaDeviceSynchronize() == cudaSuccess; });
+@@ -897,11 +1116,30 @@ bool TpPromptPath::run_pass(Session& sess, const int32_t* tokens, int& rows, int
+         },
+         err);
+ 
++    if (solo && ok) {   // before the ring carries the state back
++        solo_join(tp_->solo, false);
++        tp_->solo.loaded = !tp_->solo.failed.load();
++        halt.s = nullptr;
++    }
+     if (!ok) {
++        if (solo) solo_halt(tp_->solo);   // before anything waits for the cards
+         if (err != "cancelled" || m_.tp_timed_out_any()) m_.tp_recover_or_exit(2000);
+         return false;
+     }
+ 
++    if (solo) {   // the second card gets its state and the pass's cells (and the MTP's cell before them)
++        bool d = false;
++        tp_->pair(m_, [&] { d = cudaDeviceSynchronize() == cudaSuccess; }, [] {});
++        const Took copied{"cells to the second card", rows};
++        const int64_t c0 = std::max<int64_t>(0, pos0 - 1), cs = sess.cs_;
++        if (!d || !solo_cross_copy(m_, tp_->solo, sess.r1_.gs, tp_->solo.gs, gs_bytes, true) ||
++            !solo_cross_copy(m_, tp_->solo, sess.r1_.gconv, tp_->solo.gconv, conv_bytes, true) ||
++            !solo_cross_copy(m_, tp_->solo, sess.r1_.h_last, sess.h_last_, (size_t) E * 4, true) ||
++            !solo_cross_copy(m_, tp_->solo, sess.r1_.cells + c0 * cs, sess.cells_ + c0 * cs, (size_t) ((pos0 + rows - c0) * cs), true)) {
++            err = "tensor-mode solo prompt: the second card did not get its state";
++            return false;
++        }
++    }
+     if (m_.mtp(0)) sess.mtp_next_ = pos0 + rows - 1;
+     sess.win_pos_ = pos0 + rows;
+     sess.win_rows_ = 0;
+@@ -914,6 +1152,7 @@ bool Session::prefill_tp2(const model::PrefillRequest& r, std::string& err) {
+     m_.draft_ctx(r.tokens, r.n_tokens, -1, stream_);
+     int done = 0;
+     bool windows = false;
++    tp_prompt_->new_request();
+     for (int t0 = 0; t0 < r.n_tokens;) {
+         if (r.stop && r.stop()) break;
+         const int64_t at = r.pos + t0;
+diff --git a/src/models/mistral5/prompt_tp2_helpers.hpp b/src/models/mistral5/prompt_tp2_helpers.hpp
+index ff0173416..cd71a2cd6 100644
+--- a/src/models/mistral5/prompt_tp2_helpers.hpp
++++ b/src/models/mistral5/prompt_tp2_helpers.hpp
+@@ -15,6 +15,7 @@
+ #include "models/mistral5/kernels/prefill_tp2_ops.hpp"
+ #include "models/mistral5/session_internal.hpp"
+ 
++#include <cstdlib>
+ #include <cublas_v2.h>
+ 
+ #include <algorithm>
+@@ -397,6 +398,23 @@ inline void issue_rank_pf(const Mistral5Model& m, TpRankPf& p, int l) {
+     cudaStreamWaitEvent(p.copy, p.done[b], 0);
+     auto flush_batch = [&] {
+         if (p.batch_dst.empty()) return;
++        // LOCAL EXPERIMENT (not upstream): BASALT_TP_STAGE_PIECE=N sends a layer's staged experts N at a time. One batch holds the card's
++        // copy engine for the whole layer (80 ms for 360 experts at x8), and the exchange's own copies to this card wait behind it.
++        static const size_t piece = [] { const char* v = std::getenv("BASALT_TP_STAGE_PIECE"); return v && *v ? (size_t) std::max(0, std::atoi(v)) : (size_t) 0; }();
++        if (piece > 0) {
++            bool ok = true;
++            for (size_t i = 0; i < p.batch_dst.size() && ok; i += piece) {
++                const size_t e = std::min(p.batch_dst.size(), i + piece);
++                if (e - i == 1) { ok = cudaMemcpyAsync(p.batch_dst[i], p.batch_src[i], p.batch_len[i], cudaMemcpyHostToDevice, p.copy) == cudaSuccess; continue; }
++                std::vector<void*> d(p.batch_dst.begin() + i, p.batch_dst.begin() + e);
++                std::vector<const void*> h(p.batch_src.begin() + i, p.batch_src.begin() + e);
++                std::vector<size_t> n(p.batch_len.begin() + i, p.batch_len.begin() + e);
++                ok = core::memcpy_batch_async(d, h, n, p.copy);
++            }
++            if (!ok) throw std::runtime_error("mistral5: staging copy failed");
++            p.batch_dst.clear(); p.batch_src.clear(); p.batch_len.clear();
++            return;
++        }
+         if (!(p.batch_ok && core::memcpy_batch_async(p.batch_dst, p.batch_src, p.batch_len, p.copy))) {
+             p.batch_ok = false;
+             for (size_t i = 0; i < p.batch_dst.size(); ++i)
+diff --git a/src/models/mistral5/prompt_tp2_solo.hpp b/src/models/mistral5/prompt_tp2_solo.hpp
+new file mode 100644
+index 000000000..37ff08afe
+--- /dev/null
++++ b/src/models/mistral5/prompt_tp2_solo.hpp
+@@ -0,0 +1,315 @@
++// src/models/mistral5/prompt_tp2_solo.hpp - LOCAL EXPERIMENT (not upstream): long prompts of a tensor pair read on the first
++// card alone (included only by prompt_tp2.cpp).
++//
++// On a pair whose second card hangs on a slow link the prompt's all-reduces dominate a long read. Here BOTH ranks of the
++// tensor prompt run on the first card (its fast link streams every expert): rank 1 gets a twin of its scratch and streams,
++// its halves of the split weights copied over from the second card while the pass runs, and its DeltaProduct state. The
++// exchange between the ranks is then a copy inside one card. After each pass the second card gets its state and the new
++// cells, so decoding goes on across the pair as after any other prompt. The numbers are the tensor prompt's own.
++#pragma once
++
++#include "basalt/core/device_copy.hpp"
++#include "basalt/core/on_device.hpp"
++#include "models/mistral5/prompt_tp2_helpers.hpp"
++
++#include <atomic>
++#include <thread>
++
++namespace basalt::models::mistral5::tp_pf {
++
++// TEST ONLY: BASALT_TP_SOLO_TEST=N makes one thing fail once: 1 no room for the weights, 2 the expert tables, 3 the
++// weights' carrier, 4 rank 1's buffers.
++inline bool solo_test_fail(int what) {
++    static std::atomic<int> left{[] { const char* v = std::getenv("BASALT_TP_SOLO_TEST"); return v && *v ? std::atoi(v) : 0; }()};
++    int w = what;
++    return left.load(std::memory_order_relaxed) == what && left.compare_exchange_strong(w, 0);
++}
++
++struct SoloPrompt {
++    static constexpr int kRing = 48;                    // pinned pieces the second card's weights pass through
++    static constexpr size_t kPiece = 4ull << 20;
++    struct Item { int block; const uint8_t* src; size_t off, bytes; };
++
++    bool made = false, bad = false;                     // streams, events and tables made; or given up for good
++    bool on = false;                                    // the open arena is a solo one
++    bool loaded = false;                                // its weights are all there
++    TpRankPf rk;                                        // rank 1's twin on the first card (swapped into TpPrompt::rk[1])
++    cudaStream_t st = nullptr, up = nullptr, down = nullptr;   // rank 1's stream, the weights in (card 0), out (card 1)
++    std::vector<BlockWeights> blocks;                   // rank 1's blocks as the first card sees them (`bind`)
++    std::vector<Item> items;                            // its split weights, by block
++    std::vector<cudaEvent_t> ready;                     // a block's weights are on the first card
++    cudaEvent_t full[kRing] = {}, empty[kRing] = {};
++    uint8_t* ring = nullptr;                            // pinned [kRing][kPiece]
++    size_t w_bytes = 0, gs_off = 0, conv_off = 0, total = 0;
++    uint8_t* mem = nullptr;                             // on the first card while a solo arena is open: weights, then state
++    float *gs = nullptr, *gconv = nullptr;
++    std::thread carrier;                                // solo_carry
++    std::atomic<int> queued{0};
++    int n_blocks = 0;                                   // `queued` when every weight is on its way
++    std::vector<cudaEvent_t> passed;                    // rank 1's stream came to a block
++    std::atomic<bool> stop{false}, failed{false};
++};
++
++inline void solo_join(SoloPrompt& s, bool stop);
++inline void solo_halt(SoloPrompt& s);
++
++inline size_t solo_mx8_bytes(const Mx8& m) { return m.w ? (size_t) m.rows * (size_t) (m.K / 128) * 132 : 0; }
++
++// Rank 1's blocks for a first card that keeps its split weights at `base` (null: only their sizes and offsets).
++inline void solo_bind(const Mistral5Model& m, SoloPrompt& s, uint8_t* base) {
++    const auto &b0 = m.blocks(0), &b1 = m.blocks(1);
++    const GdpShape& gs = m.local_geo().gdp;
++    s.blocks = b0;                                      // what both ranks hold alike is read from rank 0's copy
++    s.items.clear();
++    size_t cur = 0;
++    const auto take = [&](int bi, const void* src, size_t bytes) -> uint8_t* {
++        if (!src || bytes == 0) return nullptr;
++        s.items.push_back({bi, static_cast<const uint8_t*>(src), cur, bytes});
++        uint8_t* p = base ? base + cur : nullptr;
++        cur += align256(bytes);
++        return p;
++    };
++    const auto mx = [&](int bi, Mx8& d, const Mx8& w) { d = w; d.w = take(bi, w.w, solo_mx8_bytes(w)); };
++    const auto bf = [&](int bi, Bf16& d, const Bf16& w) { d = w; d.w = (const uint16_t*) take(bi, w.w, (size_t) w.rows * w.K * 2); };
++    const auto fl = [&](int bi, const float*& d, const float* w, size_t n) { d = (const float*) take(bi, w, n * 4); };
++    for (int i = 0; i < (int) b1.size(); ++i) {
++        BlockWeights& d = s.blocks[(size_t) i];
++        const BlockWeights& w = b1[(size_t) i];
++        if (w.b.kind == Kind::Mlp) {
++            mx(i, d.up, w.up);
++            mx(i, d.down, w.down);
++            continue;
++        }
++        if (w.b.kind == Kind::Gdp) {
++            mx(i, d.gdp.in, w.gdp.in);
++            mx(i, d.gdp.out, w.gdp.out);
++            bf(i, d.gdp.ab, w.gdp.ab);
++            fl(i, d.gdp.conv, w.gdp.conv, (size_t) gs.conv_cols() * gs.conv);
++            fl(i, d.gdp.a_log, w.gdp.a_log, (size_t) gs.heads);
++            fl(i, d.gdp.dt_bias, w.gdp.dt_bias, (size_t) gs.heads);
++            fl(i, d.gdp.norm, w.gdp.norm, (size_t) gs.out_cols());
++        } else {
++            mx(i, d.sdsa.qkv, w.sdsa.qkv);
++            mx(i, d.sdsa.out, w.sdsa.out);
++        }
++        if (w.moe.layer >= 0) {
++            bf(i, d.moe.lat_up, w.moe.lat_up);
++            mx(i, d.moe.sh_up, w.moe.sh_up);
++            mx(i, d.moe.sh_down, w.moe.sh_down);
++        }
++    }
++    s.w_bytes = cur;
++}
++
++/// `gs_bytes`, `conv_bytes`: rank 1's DeltaProduct state and convolution history.
++inline bool solo_make(Mistral5Model& m, SoloPrompt& s, size_t gs_bytes, size_t conv_bytes) {
++    if (s.made) return true;
++    if (s.bad) return false;
++    solo_bind(m, s, nullptr);
++    s.gs_off = align256(s.w_bytes);
++    s.conv_off = s.gs_off + align256(gs_bytes);
++    s.total = s.conv_off + align256(conv_bytes) + 4096;
++    bool ok = true;
++    {
++        const core::OnDevice on(m.device(0));
++        int lo = 0, hi = 0;
++        cudaDeviceGetStreamPriorityRange(&lo, &hi);
++        const auto stream = [&](cudaStream_t& st) { ok = ok && cudaStreamCreateWithFlags(&st, cudaStreamNonBlocking) == cudaSuccess; };
++        const auto event = [&](cudaEvent_t& e) { ok = ok && cudaEventCreateWithFlags(&e, cudaEventDisableTiming) == cudaSuccess; };
++        stream(s.st);
++        stream(s.up);
++        stream(s.rk.moe_st);
++        ok = ok && cudaStreamCreateWithPriority(&s.rk.copy, cudaStreamNonBlocking, lo) == cudaSuccess;
++        for (cudaEvent_t* e : {&s.rk.copied[0], &s.rk.copied[1], &s.rk.done[0], &s.rk.done[1], &s.rk.staged, &s.rk.mtp_staged,
++                               &s.rk.fork_ev, &s.rk.moe_done})
++            event(*e);
++        for (cudaEvent_t& e : s.empty) ok = ok && cudaEventCreateWithFlags(&e, cudaEventDisableTiming | cudaEventBlockingSync) == cudaSuccess;
++        s.ready.assign(m.blocks(1).size(), nullptr);
++        for (cudaEvent_t& e : s.ready) event(e);
++        s.passed.assign(s.ready.size(), nullptr);
++        for (cudaEvent_t& e : s.passed) event(e);
++        cublasHandle_t h = nullptr;
++        ok = ok && cublasCreate(&h) == CUBLAS_STATUS_SUCCESS;
++        if (ok) cublasSetMathMode(h, CUBLAS_DEFAULT_MATH);
++        s.rk.blas = h;
++        ok = ok && cudaHostAlloc((void**) &s.ring, SoloPrompt::kRing * SoloPrompt::kPiece, cudaHostAllocPortable) == cudaSuccess;
++    }
++    m.tp_worker().run([&] {
++        ok = ok && cudaStreamCreateWithFlags(&s.down, cudaStreamNonBlocking) == cudaSuccess;
++        for (cudaEvent_t& e : s.full) ok = ok && cudaEventCreateWithFlags(&e, cudaEventDisableTiming | cudaEventBlockingSync) == cudaSuccess;
++    });
++    if (!ok) {
++        cudaGetLastError();
++        s.bad = true;
++        basalt::log::warn("basalt mistral5", "tensor-mode solo prompt: cannot make its streams, long prompts run on both cards");
++        return false;
++    }
++    s.made = true;
++    basalt::log::info("basalt mistral5", "tensor-mode solo prompt: the second card's half of the dense weights is %.0f MiB in %zu pieces",
++                      (double) s.w_bytes / 1048576.0, s.items.size());
++    return true;
++}
++
++inline void solo_destroy(Mistral5Model& m, SoloPrompt& s) {
++    solo_halt(s);
++    {
++        const core::OnDevice on(m.device(0));
++        for (cudaStream_t st : {s.st, s.up, s.rk.moe_st, s.rk.copy})
++            if (st) { cudaStreamSynchronize(st); cudaStreamDestroy(st); }
++        for (cudaEvent_t e : {s.rk.copied[0], s.rk.copied[1], s.rk.done[0], s.rk.done[1], s.rk.staged, s.rk.mtp_staged, s.rk.fork_ev,
++                              s.rk.moe_done})
++            if (e) cudaEventDestroy(e);
++        for (cudaEvent_t e : s.empty) if (e) cudaEventDestroy(e);
++        for (cudaEvent_t e : s.ready) if (e) cudaEventDestroy(e);
++        for (cudaEvent_t e : s.passed) if (e) cudaEventDestroy(e);
++        s.passed.clear();
++        if (s.rk.blas) cublasDestroy((cublasHandle_t) s.rk.blas);
++    }
++    if (m.tp_worker().active())
++        m.tp_worker().run([&] {
++            if (s.down) { cudaStreamSynchronize(s.down); cudaStreamDestroy(s.down); }
++            for (cudaEvent_t e : s.full) if (e) cudaEventDestroy(e);
++        });
++    if (s.ring) cudaFreeHost(s.ring);
++    s.ring = nullptr;
++    s.made = false;
++}
++
++// Carries the second card's halves of the split weights to the first card, block by block, on a thread of its own. The
++// first card takes every host-to-card copy from one queue: a copy queued before its piece has arrived would hold up the
++// expert staging behind it, so each is queued once its piece is in host memory. `queued` counts the blocks whose
++// `ready` event is recorded.
++inline void solo_carry(const Mistral5Model& m, SoloPrompt& s) {
++    // Full ring pieces of 4 MiB, each with as many (parts of) weights as fit: the uploads get one turn a layer of
++    // experts, so what waits for it has to be much.
++    struct Part { const uint8_t* src; size_t to, at, n; };
++    struct Piece { std::vector<Part> parts; std::vector<int> blocks; size_t fill = 0; };
++    std::vector<Piece> ps(1);
++    for (size_t i = 0; i < s.items.size(); ++i) {
++        const SoloPrompt::Item& x = s.items[i];
++        for (size_t at = 0; at < x.bytes;) {
++            if (SoloPrompt::kPiece - ps.back().fill < 256) ps.emplace_back();
++            Piece& p = ps.back();
++            const size_t n = std::min(SoloPrompt::kPiece - p.fill, x.bytes - at);
++            p.parts.push_back({x.src + at, x.off + at, p.fill, n});
++            p.fill = std::min(SoloPrompt::kPiece, (p.fill + n + 255) & ~(size_t) 255);
++            at += n;
++        }
++        if (i + 1 == s.items.size() || s.items[i + 1].block != x.block) ps.back().blocks.push_back(x.block);
++    }
++    const auto host = [&](size_t k) { return s.ring + (k % SoloPrompt::kRing) * SoloPrompt::kPiece; };
++    bool ok = cudaSetDevice(m.device(1)) == cudaSuccess;
++    size_t sent = 0;
++    for (size_t k = 0; k < ps.size() && ok && !s.stop.load(std::memory_order_relaxed); ++k) {
++        if (k == ps.size() / 2 && solo_test_fail(3)) throw std::runtime_error("test");
++        for (; sent < ps.size() && sent < k + SoloPrompt::kRing && ok; ++sent) {
++            const size_t r = sent % SoloPrompt::kRing;
++            // Fetch on into the pieces that are free; wait for one only with none under way.
++            if (sent >= SoloPrompt::kRing) {
++                const cudaError_t q = sent == k ? cudaEventSynchronize(s.empty[r]) : cudaEventQuery(s.empty[r]);
++                if (q == cudaErrorNotReady) break;
++                ok = q == cudaSuccess;
++            }
++            for (const Part& x : ps[sent].parts)
++                ok = ok && cudaMemcpyAsync(host(sent) + x.at, x.src, x.n, cudaMemcpyDeviceToHost, s.down) == cudaSuccess;
++            ok = ok && cudaEventRecord(s.full[r], s.down) == cudaSuccess;
++        }
++        const size_t r = k % SoloPrompt::kRing;
++        ok = ok && cudaEventSynchronize(s.full[r]) == cudaSuccess;
++        const core::OnDevice on(m.device(0));
++        for (const Part& x : ps[k].parts)
++            ok = ok && cudaMemcpyAsync(s.mem + x.to, host(k) + x.at, x.n, cudaMemcpyHostToDevice, s.up) == cudaSuccess;
++        ok = ok && cudaEventRecord(s.empty[r], s.up) == cudaSuccess;
++        for (const int b : ps[k].blocks) {
++            ok = ok && cudaEventRecord(s.ready[(size_t) b], s.up) == cudaSuccess;
++            if (ok) s.queued.store(b + 1, std::memory_order_release);
++        }
++    }
++    if (!ok) s.failed.store(true, std::memory_order_release);
++}
++
++inline void solo_start_carry(const Mistral5Model& m, SoloPrompt& s) {
++    s.stop = false, s.failed = false, s.queued = 0;
++    s.n_blocks = s.items.empty() ? 0 : s.items.back().block + 1;
++    s.carrier = std::thread([&m, &s] {
++        try {
++            solo_carry(m, s);
++        } catch (const std::exception&) {
++            s.failed.store(true, std::memory_order_release);
++        }
++    });
++}
++
++inline void solo_join(SoloPrompt& s, bool stop) {
++    if (!s.carrier.joinable()) return;
++    if (stop) s.stop = true;
++    s.carrier.join();
++}
++
++// Ends the carrying early: afterwards no copy uses the ring or the arena, and the weights there count as not loaded.
++inline void solo_halt(SoloPrompt& s) {
++    if (!s.made) return;
++    solo_join(s, true);
++    cudaStreamSynchronize(s.down);
++    cudaStreamSynchronize(s.up);
++    s.loaded = false;
++}
++
++// Rank 1's stream waits for a block's weights; false when they will not come. Every block has split weights.
++inline bool solo_wait_block(SoloPrompt& s, int block, cudaStream_t st) {
++    while (s.queued.load(std::memory_order_acquire) <= block) {
++        if (s.failed.load(std::memory_order_acquire) || s.stop.load(std::memory_order_relaxed)) return false;
++        std::this_thread::yield();
++    }
++    // The card takes its host-to-card copies in the order they were asked for. While weights are still on their way the
++    // ranks stay a few blocks ahead of the card and no more, or the experts of far layers would be in front of them.
++    static const int ahead = [] { const char* v = std::getenv("BASALT_TP_SOLO_AHEAD"); return v && *v ? std::max(1, std::atoi(v)) : 3; }();
++    const int n = (int) s.passed.size();
++    if (block < n && s.queued.load(std::memory_order_acquire) < s.n_blocks) {
++        if (cudaEventRecord(s.passed[(size_t) block], st) != cudaSuccess) return false;
++        while (block >= ahead && s.queued.load(std::memory_order_acquire) < s.n_blocks) {
++            const cudaError_t q = cudaEventQuery(s.passed[(size_t) (block - ahead)]);
++            if (q == cudaSuccess) break;
++            if (q != cudaErrorNotReady || s.failed.load(std::memory_order_acquire) || s.stop.load(std::memory_order_relaxed)) return false;
++            std::this_thread::yield();
++        }
++    }
++    return cudaStreamWaitEvent(st, s.ready[(size_t) block], 0) == cudaSuccess;
++}
++
++// `bytes` from one card to the other through two pinned pieces, landed when it returns. The ring must be idle.
++inline bool solo_cross_copy(Mistral5Model& m, SoloPrompt& s, void* dst, const void* src, size_t bytes, bool to_second) {
++    constexpr size_t P = SoloPrompt::kRing / 2 * SoloPrompt::kPiece;        // half the ring
++    bool ok = true;
++    size_t at = 0, prev_at = 0, prev_n = 0;
++    for (int k = 0; (at < bytes || prev_n > 0) && ok; ++k) {
++        const size_t n = at < bytes ? std::min(P, bytes - at) : 0;
++        uint8_t *in = s.ring + (size_t) (k & 1) * P, *out = s.ring + (size_t) (1 - (k & 1)) * P;
++        bool a = true, b = true;
++        const auto read = [&] { if (n) a = core::device_copy(in, static_cast<const uint8_t*>(src) + at, n, cudaMemcpyDeviceToHost) == cudaSuccess; };
++        const auto write = [&] { if (prev_n) b = core::device_copy(static_cast<uint8_t*>(dst) + prev_at, out, prev_n, cudaMemcpyHostToDevice) == cudaSuccess; };
++        if (to_second) m.tp_worker().run_pair(read, write);
++        else m.tp_worker().run_pair(write, read);
++        ok = a && b;
++        prev_at = at, prev_n = n, at += n;
++    }
++    return ok;
++}
++
++// sp_init_peer_ab with both ranks on the first card. The ring must be idle.
++inline bool solo_init_peer_ab(Mistral5Model& m, SoloPrompt& s, TpRankPf& rk0, TpRankPf& rk1, int rows) {
++    if (!rk0.sp_peer_ab || !rk1.sp_peer_ab) return true;
++    const Geometry& g = m.local_geo();
++    const int64_t abw = (int64_t) g.gdp.heads * (1 + g.gdp.n), lab = abw + (int64_t) g.gdp.heads * g.gdp.rec_n();
++    const size_t elems = (size_t) abw * (size_t) g.n_embd, send = (size_t) sp_stream_rows(rows) * (size_t) lab * 4;
++    for (const BlockWeights& b : m.blocks(1))
++        if (b.b.kind == Kind::Gdp && !solo_cross_copy(m, s, rk0.sp_peer_ab + (size_t) b.state * elems, b.gdp.ab.w, elems * 2, false)) return false;
++    for (const BlockWeights& b : m.blocks(0))
++        if (b.b.kind == Kind::Gdp)
++            cudaMemcpyAsync(rk1.sp_peer_ab + (size_t) b.state * elems, b.gdp.ab.w, elems * 2, cudaMemcpyDeviceToDevice, s.st);
++    cudaMemsetAsync(rk0.sp_ab_send, 0, send, m.stream(0));
++    cudaMemsetAsync(rk1.sp_ab_send, 0, send, s.st);
++    return true;
++}
++
++}  // namespace basalt::models::mistral5::tp_pf
+diff --git a/src/models/mistral5/prompt_tp2_sp.hpp b/src/models/mistral5/prompt_tp2_sp.hpp
+index afde5ad7b..4dc5b8f4f 100644
+--- a/src/models/mistral5/prompt_tp2_sp.hpp
++++ b/src/models/mistral5/prompt_tp2_sp.hpp
+@@ -95,6 +95,7 @@ struct SpCtx {
+     bk::TpSp deferred_op{};      // previous exchange closed at rendezvous 2; stream waits pipelined per peer slice
+     uint32_t pending_mask = 0;   // bit s set for peer slice s not yet waited via tp_sp_wait_slice
+     bool has_deferred = false;
++    std::function<bool(int)> weights;   // LOCAL EXPERIMENT: waits until a block's weights are on the card (a solo prompt's rank 1)
+ };
+ 
+ inline void sp_wait_slice(SpCtx& c, int s) {
+@@ -129,7 +130,8 @@ inline int sp_reads(SpCtx& c, const SpNext& nx, int s, PfStreamRead (&rd)[2]) {
+     const int64_t E = c.m.local_geo().n_embd, r0 = c.plan.r0[s];
+     if (nx.skip) return 0;
+     if (nx.final) {
+-        rd[0] = {{c.m.readout(c.rank), c.m.output_norm(c.rank), w.hn + r0 * E, nullptr, nullptr, nullptr}, nullptr};
++        const int on = c.weights ? 0 : c.rank;   // a solo prompt's rank 1 is on the first card
++        rd[0] = {{c.m.readout(on), c.m.output_norm(on), w.hn + r0 * E, nullptr, nullptr, nullptr}, nullptr};
+         return 1;
+     }
+     void* pl = sp_plane(c.p, c.cur ^ 1, c.plan, s);
+@@ -537,6 +539,8 @@ inline bool sp_run_blocks(SpCtx& c, const std::vector<BlockWeights>& blocks, int
+                           std::string& er) {
+     const int S = (int) plans.size(), nb = (int) blocks.size();
+     auto noop = [](int, int) {};
++    const auto weights = [&](int b) { return !c.weights || b >= nb || c.weights(b); };
++    if (!weights(0)) { er = "a solo prompt's weights did not arrive"; return false; }
+     sp_use_chunk(c, 0, plans, kbs, pos_ends);
+     sp_exchange(c, nullptr, nullptr, nullptr, sp_next_of(blocks, 0), noop, [] {});
+     for (int bi = 0; bi < nb; ++bi) {
+@@ -546,6 +550,7 @@ inline bool sp_run_blocks(SpCtx& c, const std::vector<BlockWeights>& blocks, int
+             return false;
+         }
+         if (pf_start_bi > 0 && bi == pf_start_bi) start_rank_pf(c.m, c.p, c.st);
++        if (!weights(bi + 1)) { er = "a solo prompt's weights did not arrive"; return false; }   // a block's last write starts on the next block's products
+         for (int s = 0; s < S; ++s) {
+             sp_use_chunk(c, s, plans, kbs, pos_ends);
+             c.hold_stage = s + 1 < S;
+diff --git a/src/models/mistral5/session_internal.hpp b/src/models/mistral5/session_internal.hpp
+index 05b5a6847..3115f5351 100644
+--- a/src/models/mistral5/session_internal.hpp
++++ b/src/models/mistral5/session_internal.hpp
+@@ -8,6 +8,7 @@
+ // DeltaProduct states: it reads the kept state and leaves its own after its last row beside it, with its rows' inputs;
+ // the next call, whose position says how many rows were kept, moves the kept state on by those rows (settle).
+ #pragma once
++#include <cstdlib>
+ 
+ #include "basalt/core/graph.hpp"
+ #include "basalt/core/head_draws.hpp"
+@@ -19,6 +20,7 @@
+ #include "basalt/models/mistral5/kernels.hpp"
+ #include "models/mistral5/model.hpp"
+ 
++#include <cstdlib>
+ #include <cuda_runtime.h>
+ 
+ #include <functional>
+@@ -145,6 +147,7 @@ public:
+     ~TpPromptPath();
+     bool init(std::string& err);
+     bool began() const { return began_; }
++    void new_request() { no_solo_ = keep_solo_ = false; }
+     /// The room back to the expert store (its copies refilled); before a window decodes.
+     bool end(std::string& err);
+     /// A pass of up to `rows` rows at pos0 (`rows` comes back as those taken); `windows` set when there is no room for the
+@@ -153,13 +156,16 @@ public:
+                   bool& windows, std::string& err);
+ 
+ private:
+-    bool begin(int rows, bool& windows, std::string& err);
++    bool begin(int rows, bool& windows, std::string& err, size_t gs_bytes, size_t conv_bytes);
+     void destroy();
+ 
+     Mistral5Model& m_;
+     std::unique_ptr<TpPrompt> tp_;
+     bool began_ = false;
+     int rows_ = 0;           // the open buffers' rows
++    // LOCAL EXPERIMENT (prompt_tp2_solo.hpp), for one prefill request: a solo read found no room, its passes go over both cards;
++    // or it began solo, and its last passes stay so whatever their length.
++    bool no_solo_ = false, keep_solo_ = false;
+     int fit_ = kMaxChunk;    // the widest buffers the cards had room for in this read
+ };
+ 
+@@ -199,7 +205,11 @@ public:
+     bool prompt_fold_with_company() const override { return true; }
+     int64_t prompt_fold_read_limit() const override { return chunk_from(); }
+     bool prompt_fold_headless() const override { return true; }
+-    bool document_checkpoints() const override { return !m_.tp2() && m_.slots() == 1; }
++    // LOCAL EXPERIMENT (not upstream): BASALT_TP_DOC=1 keeps document checkpoints on a tensor pair too (#4029 left them out)
++    bool document_checkpoints() const override {
++        static const bool tp_doc = [] { const char* v = std::getenv("BASALT_TP_DOC"); return v && *v == '1'; }();
++        return (!m_.tp2() || tp_doc) && m_.slots() == 1;
++    }
+     bool copy_drafts() const override { return true; }
+     std::pair<int, int> routed_experts() const override { return {g_.n_expert, g_.n_used}; }
+     // the rounds shaped by what they measured: a draft row runs where the round's cost model says it pays (the drafter's
+diff --git a/src/models/mistral5/session_prompt.cpp b/src/models/mistral5/session_prompt.cpp
+index 9f7a6a982..cb552cdc1 100644
+--- a/src/models/mistral5/session_prompt.cpp
++++ b/src/models/mistral5/session_prompt.cpp
+@@ -9,6 +9,7 @@
+ #include "models/mistral5/prompt.hpp"
+ 
+ #include <algorithm>
++#include <cstdlib>
+ #include <cstring>
+ 
+ namespace basalt::models::mistral5 {
+@@ -116,6 +117,9 @@ bool Session::prompt_end(std::string& err) { return m_.tp2() ? tp_prompt_->end(e
+ // a second when most are off it, the time of some 300 rows in windows), so with experts off the card from kCopiedFrom.
+ int Session::chunk_from() const {
+     constexpr int kCopiedFrom = 320;
++    // LOCAL EXPERIMENT (not upstream): a tensor pair's pass streams nearly every expert, so its crossover is higher
++    static const int tp_from = [] { const char* v = std::getenv("BASALT_TP_CHUNK_FROM"); return v && *v ? std::max(32, std::atoi(v)) : kCopiedFrom; }();
++    if (m_.tp2() && m_.experts_off()) return tp_from;
+     return m_.experts_off() ? kCopiedFrom : 2 * kRows;
+ }
+ 
+diff --git a/src/models/mistral5/tp_experts.cpp b/src/models/mistral5/tp_experts.cpp
+index 800ae2490..baa6a1343 100644
+--- a/src/models/mistral5/tp_experts.cpp
++++ b/src/models/mistral5/tp_experts.cpp
+@@ -4,6 +4,8 @@
+ #include "basalt/core/ram_load.hpp"
+ #include "basalt/platform/memory.hpp"
+ #include "basalt/program/expert_spill.hpp"
++#include <algorithm>
++#include <cstdlib>
+ #include <iterator>
+ 
+ namespace basalt::models::mistral5 {
+@@ -51,6 +53,16 @@ TpSlotSplit tp_split_slots(const int64_t avail[2], int n_moe, int n_expert, int
+     return sp;
+ }
+ 
++int tp_cold_target_r1(int n_expert) {
++    const char* v = std::getenv("BASALT_TP_COLD_R1");
++    return v && *v ? std::clamp(std::atoi(v), 0, n_expert) : n_expert / 2;
++}
++
++bool tp_promote_r1() {
++    static const bool on = [] { const char* v = std::getenv("BASALT_TP_PROMOTE_R1"); return !(v && *v == '0'); }();
++    return on;
++}
++
+ TpExpertStore::TpExpertStore() : impl_(std::make_unique<Impl>()) {}
+ TpExpertStore::~TpExpertStore() = default;
+ 
+@@ -206,7 +218,7 @@ void TpExpertStore::mark_done(int rank, int l, cudaStream_t side) {
+ 
+ TpExpertStore::DoorbellR0 TpExpertStore::doorbell_r0() const { return {impl_->out_dev, impl_->bell_dev, impl_->seq}; }
+ 
+-void TpExpertStore::issue_copies(TpWorker& worker) { impl_->learn(); impl_->issue(worker); }
++void TpExpertStore::issue_copies(TpWorker& worker) { impl_->learn(); impl_->lazy_step(); impl_->issue(worker); }
+ 
+ bool TpExpertStore::prepare_behind_draft(TpWorker& worker, std::string& err) {
+     Impl& p = *impl_;
+@@ -260,7 +272,7 @@ bool TpExpertStore::lend(uint64_t need_r0, uint64_t need_r1, TpWorker& worker, b
+         const uint64_t want = need[r] + p.floor_bytes;
+         if (need[r] == 0 || fr[r] >= want) continue;
+         int64_t short_b = (int64_t) (want - fr[r]);
+-        if (allow_mtp && p.mtp_cache[r].valid() && p.mtp_cache[r].segmented() && p.mtp_cache[r].mapped_bytes() > 0) {
++        if (allow_mtp && !(r == 1 && p.lazy_r1() > 0) && p.mtp_cache[r].valid() && p.mtp_cache[r].segmented() && p.mtp_cache[r].mapped_bytes() > 0) {
+             const int64_t mm = p.mtp_cache[r].mapped_bytes();
+             if (short_b <= mm) {
+                 keep_mtp[r] = p.mtp_cache[r].seg_start_below(mm - short_b + 1);
+diff --git a/src/models/mistral5/tp_experts.hpp b/src/models/mistral5/tp_experts.hpp
+index 2dd8f96b4..4c87acf56 100644
+--- a/src/models/mistral5/tp_experts.hpp
++++ b/src/models/mistral5/tp_experts.hpp
+@@ -177,4 +177,15 @@ std::vector<float> tp_layer_slot_weights(int n_layers);
+ /// tables and the window's choice log.
+ uint64_t tp_cache_side_bytes(uint64_t floor, uint64_t ram_total, int n_layers, int n_expert, int pairs);
+ 
++/// LOCAL EXPERIMENT (not upstream): two cards on unequal links.
++/// BASALT_TP_COLD_R1: how many of a layer's experts rank 1 should compute in a prompt, its resident ones included
++/// (default half: the upstream 256/256). Its resident experts always stay on it.
++/// BASALT_TP_PROMOTE_R1=0: a decode promotion never replaces an expert on rank 1 (its empty slots still fill).
++int tp_cold_target_r1(int n_expert);
++bool tp_promote_r1();
++/// The card taking the next cold expert, with c0 / c1 given to each so far.
++inline int tp_cold_rank(int c0, int c1, int target1, int n_expert) {
++    return (int64_t) c0 * target1 <= (int64_t) c1 * (n_expert - target1) ? 0 : 1;
++}
++
+ }  // namespace basalt::models::mistral5
+diff --git a/src/models/mistral5/tp_experts_impl.hpp b/src/models/mistral5/tp_experts_impl.hpp
+index 2dd12aba8..35ab2df80 100644
+--- a/src/models/mistral5/tp_experts_impl.hpp
++++ b/src/models/mistral5/tp_experts_impl.hpp
+@@ -342,7 +342,9 @@ struct TpExpertStore::Impl {
+         uint16_t vl[2];
+         uint64_t vt[2];
+         bool em[2] = {false, false}, has[2];
+-        for (int r = 0; r < 2; ++r) has[r] = (int) pending[r].size() < max_per_card && victim(r, l, pass0, vs[r], vl[r], vt[r], em[r]);
++        const auto most = [&](int r) { return r == 1 && lazy_r1() > 0 ? std::min(lazy_r1(), max_per_card) : max_per_card; };
++        for (int r = 0; r < 2; ++r) has[r] = (int) pending[r].size() < most(r) && victim(r, l, pass0, vs[r], vl[r], vt[r], em[r]);
++        if (has[1] && !em[1] && !tp_promote_r1()) has[1] = false;   // local experiment: spare rank 1's slow link
+         if (!has[0] && !has[1]) return false;
+         int r = has[0] ? 0 : 1;
+         if (has[0] && has[1]) r = em[0] != em[1] ? (em[0] ? 0 : 1) : (core::policy::yields_before(vl[0], vt[0], vl[1], vt[1]) ? 0 : 1);
+@@ -624,9 +626,56 @@ struct TpExpertStore::Impl {
+         return -1;
+     }
+ 
++    // LOCAL EXPERIMENT (not upstream): BASALT_TP_LAZY_R1=N brings rank 1's lent experts back behind the decode windows, N a window,
++    // instead of before the first token (on an x2 link that wait is 0.7 s a GiB). Until then the CPU computes them.
++    static int lazy_r1() { static const int n = [] { const char* v = std::getenv("BASALT_TP_LAZY_R1"); return v && *v ? std::max(0, std::atoi(v)) : 0; }(); return n; }
++    // The same for rank 0 (BASALT_TP_LAZY_R0=N); BASALT_TP_LAZY_R0_FIRST=M of its experts, the hottest, still come before the token.
++    static int lazy_r0() { static const int n = [] { const char* v = std::getenv("BASALT_TP_LAZY_R0"); return v && *v ? std::max(0, std::atoi(v)) : 0; }(); return n; }
++    static int lazy_r0_first() { static const int n = [] { const char* v = std::getenv("BASALT_TP_LAZY_R0_FIRST"); return v && *v ? std::max(0, std::atoi(v)) : 0; }(); return n; }
++    static int lazy_n(int r) { return r == 0 ? lazy_r0() : lazy_r1(); }
++    std::vector<std::pair<int, int>> lazy[2];   // hottest last
++    void lazy_step() {
++        for (int r = 0; r < 2; ++r) {
++            while ((int) pending[r].size() < lazy_n(r) && !lazy[r].empty()) {
++                const int l = lazy[r].back().first;
++                int e = lazy[r].back().second;
++                lazy[r].pop_back();
++                const int32_t s = empty_slot(r, l);
++                if (s < 0) continue;
++                if (owner[(size_t) l * NE + e] != kCpu) {   // a promotion was faster: the slot goes to the layer's next best
++                    int rr = 0;
++                    while (rr < NE && owner[(size_t) l * NE + ranked(l, rr)] != kCpu) ++rr;
++                    if (rr == NE) continue;
++                    e = ranked(l, rr);
++                }
++                assign(l, e, r, s);
++                pending[r].push_back(Copy{s, l, host_blob(l, e), blob_bytes(l)});
++            }
++        }
++    }
++
+     bool refill(TpWorker& worker, std::string& err) {
+         std::vector<int32_t> filled[2];
++        const bool late[2] = {lazy_r0() > 0, lazy_r1() > 0};
++        for (int r = 0; r < 2; ++r) {   // a late rank's main-model experts wait; the list also stays in evicted[r] for a loan that comes before they are back
++            lazy[r].clear();
++            if (!late[r]) continue;
++            std::vector<std::pair<int, int>> mtp_only, main;
++            for (const auto& [l, e] : evicted[r])
++                if (owner[(size_t) l * NE + e] == kCpu) (l >= NM || !pinned[(size_t) l] ? mtp_only : main).emplace_back(l, e);
++            std::sort(main.begin(), main.end());
++            main.erase(std::unique(main.begin(), main.end()), main.end());
++            std::stable_sort(main.begin(), main.end(), [&](const auto& a, const auto& b) {
++                return looks[(size_t) a.first * NE + a.second] < looks[(size_t) b.first * NE + b.second];
++            });
++            if (r == 0)
++                for (int n = lazy_r0_first(); n > 0 && !main.empty(); --n) mtp_only.push_back(main.back()), main.pop_back();
++            lazy[r] = main;
++            evicted[r].swap(mtp_only);
++        }
++        bool first = true;   // the experts named in evicted[] go in; after them a late rank takes no other
+         auto put = [&](int r, int l, int e) {
++            if (!first && late[r] && l < NM && pinned[(size_t) l]) return false;
+             const int32_t s = empty_slot(r, l);
+             if (s < 0) return false;
+             assign(l, e, r, s); filled[r].push_back(s); return true;
+@@ -637,9 +686,35 @@ struct TpExpertStore::Impl {
+                 if (owner[(size_t) l * NE + e] == kCpu && !put(r, l, e)) rem.emplace_back(l, e);
+             evicted[r].swap(rem);
+         }
++        first = false;
++        for (int r = 0; r < 2; ++r) if (late[r]) evicted[r].insert(evicted[r].end(), lazy[r].begin(), lazy[r].end());
+         for (int l = 0; l < NL; ++l)
+             for (int rr = 0; rr < NE; ++rr)
+                 if (const int e = ranked(l, rr); owner[(size_t) l * NE + e] == kCpu && !put(snake(rr), l, e)) put(1 - snake(rr), l, e);
++        // Slots that stay empty and have nobody on the late lists (a KV growth in between cleared evicted[]) get the
++        // layer's next best, after the listed ones.
++        std::vector<uint8_t> named((size_t) NL * NE, 0);
++        std::vector<int> due[2];
++        for (int r = 0; r < 2; ++r) {
++            due[r].assign((size_t) NL, 0);
++            for (const auto& [l, e] : lazy[r]) named[(size_t) l * NE + e] = 1, ++due[r][(size_t) l];
++        }
++        for (int r = 0; r < 2; ++r) {
++            if (!late[r]) continue;
++            std::vector<std::pair<int, int>> more;
++            for (int l = 0; l < NM; ++l) {
++                if (!pinned[(size_t) l]) continue;
++                int vacant = -due[r][(size_t) l];
++                for (const int32_t s : lslots[r][(size_t) l]) vacant += live(r, s) && slot_exp[r][(size_t) s] < 0;
++                for (int rr = 0; rr < NE && vacant > 0; ++rr) {
++                    const int e = ranked(l, rr);
++                    if (owner[(size_t) l * NE + e] != kCpu || named[(size_t) l * NE + e]) continue;
++                    named[(size_t) l * NE + e] = 1, --vacant;
++                    more.emplace_back(l, e);
++                }
++            }
++            lazy[r].insert(lazy[r].begin(), more.rbegin(), more.rend());
++        }
+         return fill(worker, filled, err);
+     }
+ 
+diff --git a/src/program/serve/session_engine.cpp b/src/program/serve/session_engine.cpp
+index 0fda0a843..948740a23 100644
+--- a/src/program/serve/session_engine.cpp
++++ b/src/program/serve/session_engine.cpp
+@@ -14,7 +14,9 @@ int SessionRuntime::init_before_input() {
+     const double off_card = session().off_card_expert_share();
+     const int lookup = session().max_lookup_window();
+     const bool timed = session().timed_windows() && !o.reproducible;
+-    const bool stabilize = o.gpus.cards.size() == 1 && sessions_.size() == 1 && session().max_window() == 4 &&
++    // LOCAL EXPERIMENT (not upstream): BASALT_TP_STEADY=1 lets a pair of cards keep the last measured width too (#4030: one card)
++    static const bool tp_steady = [] { const char* v = std::getenv("BASALT_TP_STEADY"); return v && *v == '1'; }();
++    const bool stabilize = (o.gpus.cards.size() == 1 || tp_steady) && sessions_.size() == 1 && session().max_window() == 4 &&
+                            lookup >= basalt::spec::DraftPolicy::kMaxT &&
+                            session().measured_rounds() && session().copy_drafts();
+     policy.emplace(lookup, 0.03, timed, off_card, stabilize);

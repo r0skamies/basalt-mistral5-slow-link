@@ -1,0 +1,446 @@
+{
+ "evening": {
+  "new-patch": {
+   "counted_runs": 5,
+   "write_tok_s": {
+    "conv": {
+     "median": 194.0,
+     "lowest": 187.4,
+     "highest": 196.2
+    },
+    "prose": {
+     "median": 190.0,
+     "lowest": 185.7,
+     "highest": 194.9
+    },
+    "struct": {
+     "median": 619.2,
+     "lowest": 563.6,
+     "highest": 622.6
+    }
+   },
+   "first_token_s": {
+    "2811": {
+     "median": 3.08,
+     "lowest": 3.06,
+     "highest": 3.08
+    },
+    "14856": {
+     "median": 4.75,
+     "lowest": 4.75,
+     "highest": 4.77
+    },
+    "59331": {
+     "median": 11.83,
+     "lowest": 11.82,
+     "highest": 11.88
+    }
+   },
+   "tool_prompt_tok_s": {
+    "pp3072": {
+     "median": 946.0,
+     "lowest": 944.0,
+     "highest": 952.0
+    },
+    "pp16384": {
+     "median": 3200.0,
+     "lowest": 3189.0,
+     "highest": 3202.0
+    },
+    "pp65536": {
+     "median": 5068.0,
+     "lowest": 5046.0,
+     "highest": 5073.0
+    }
+   },
+   "lowest_free_ram_mib": 6364
+  },
+  "first-patch": {
+   "counted_runs": 5,
+   "write_tok_s": {
+    "conv": {
+     "median": 193.6,
+     "lowest": 189.6,
+     "highest": 196.9
+    },
+    "prose": {
+     "median": 192.8,
+     "lowest": 191.1,
+     "highest": 196.2
+    },
+    "struct": {
+     "median": 617.9,
+     "lowest": 614.7,
+     "highest": 624.2
+    }
+   },
+   "first_token_s": {
+    "2811": {
+     "median": 4.37,
+     "lowest": 4.36,
+     "highest": 4.38
+    },
+    "14856": {
+     "median": 14.48,
+     "lowest": 14.46,
+     "highest": 14.5
+    },
+    "59331": {
+     "median": 46.2,
+     "lowest": 46.18,
+     "highest": 46.3
+    }
+   },
+   "tool_prompt_tok_s": {
+    "pp3072": {
+     "median": 736.0,
+     "lowest": 734.0,
+     "highest": 737.0
+    },
+    "pp16384": {
+     "median": 1215.0,
+     "lowest": 1214.0,
+     "highest": 1216.0
+    },
+    "pp65536": {
+     "median": 1388.0,
+     "lowest": 1386.0,
+     "highest": 1390.0
+    }
+   },
+   "lowest_free_ram_mib": 6093
+  },
+  "official-one-card": {
+   "counted_runs": 5,
+   "write_tok_s": {
+    "conv": {
+     "median": 109.8,
+     "lowest": 109.4,
+     "highest": 112.1
+    },
+    "prose": {
+     "median": 117.5,
+     "lowest": 115.1,
+     "highest": 119.4
+    },
+    "struct": {
+     "median": 419.2,
+     "lowest": 414.9,
+     "highest": 421.1
+    }
+   },
+   "first_token_s": {
+    "2811": {
+     "median": 3.49,
+     "lowest": 3.48,
+     "highest": 3.5
+    },
+    "14856": {
+     "median": 3.97,
+     "lowest": 3.97,
+     "highest": 3.98
+    },
+    "59331": {
+     "median": 11.41,
+     "lowest": 11.4,
+     "highest": 11.46
+    }
+   },
+   "tool_prompt_tok_s": {
+    "pp3072": {
+     "median": 886.0,
+     "lowest": 884.0,
+     "highest": 888.0
+    },
+    "pp16384": {
+     "median": 4468.0,
+     "lowest": 4456.0,
+     "highest": 4469.0
+    },
+    "pp65536": {
+     "median": 5516.0,
+     "lowest": 5493.0,
+     "highest": 5522.0
+    }
+   },
+   "lowest_free_ram_mib": 7027
+  }
+ },
+ "afternoon": {
+  "official-one-card": {
+   "counted_runs": 5,
+   "write_tok_s": {
+    "conv": {
+     "median": 110.7,
+     "lowest": 108.5,
+     "highest": 112.2
+    },
+    "prose": {
+     "median": 118.8,
+     "lowest": 117.3,
+     "highest": 121.0
+    },
+    "struct": {
+     "median": 414.3,
+     "lowest": 371.4,
+     "highest": 418.2
+    }
+   },
+   "first_token_s": {
+    "2811": {
+     "median": 3.46,
+     "lowest": 3.46,
+     "highest": 3.51
+    },
+    "14856": {
+     "median": 3.97,
+     "lowest": 3.96,
+     "highest": 3.97
+    },
+    "59331": {
+     "median": 11.41,
+     "lowest": 11.41,
+     "highest": 11.69
+    }
+   },
+   "tool_prompt_tok_s": {
+    "pp3072": {
+     "median": 893.0,
+     "lowest": 882.0,
+     "highest": 895.0
+    },
+    "pp16384": {
+     "median": 4465.0,
+     "lowest": 4463.0,
+     "highest": 4469.0
+    },
+    "pp65536": {
+     "median": 5516.0,
+     "lowest": 5380.0,
+     "highest": 5517.0
+    }
+   },
+   "lowest_free_ram_mib": 6553
+  },
+  "official-two-cards-same-settings": {
+   "counted_runs": 2,
+   "write_tok_s": {
+    "conv": {
+     "median": 101.3,
+     "lowest": 101.2,
+     "highest": 101.4
+    },
+    "prose": {
+     "median": 120.9,
+     "lowest": 119.8,
+     "highest": 122.0
+    },
+    "struct": {
+     "median": 349.7,
+     "lowest": 349.6,
+     "highest": 349.8
+    }
+   },
+   "first_token_s": {
+    "2811": {
+     "median": 11.27,
+     "lowest": 11.25,
+     "highest": 11.29
+    },
+    "14856": {
+     "median": 22.76,
+     "lowest": 22.72,
+     "highest": 22.79
+    },
+    "59331": {
+     "median": 55.35,
+     "lowest": 55.33,
+     "highest": 55.38
+    }
+   },
+   "tool_prompt_tok_s": {
+    "pp3072": {
+     "median": 278.0,
+     "lowest": 278.0,
+     "highest": 279.0
+    },
+    "pp16384": {
+     "median": 749.0,
+     "lowest": 748.0,
+     "highest": 750.0
+    },
+    "pp65536": {
+     "median": 1157.0,
+     "lowest": 1157.0,
+     "highest": 1158.0
+    }
+   },
+   "lowest_free_ram_mib": 5413
+  },
+  "official-two-cards-int8": {
+   "counted_runs": 5,
+   "write_tok_s": {
+    "conv": {
+     "median": 105.2,
+     "lowest": 104.5,
+     "highest": 106.6
+    },
+    "prose": {
+     "median": 117.5,
+     "lowest": 115.9,
+     "highest": 118.7
+    },
+    "struct": {
+     "median": 375.3,
+     "lowest": 359.2,
+     "highest": 378.3
+    }
+   },
+   "first_token_s": {
+    "2811": {
+     "median": 11.1,
+     "lowest": 11.08,
+     "highest": 11.2
+    },
+    "14856": {
+     "median": 22.55,
+     "lowest": 22.53,
+     "highest": 22.69
+    },
+    "59331": {
+     "median": 55.06,
+     "lowest": 55.02,
+     "highest": 55.34
+    }
+   },
+   "tool_prompt_tok_s": {
+    "pp3072": {
+     "median": 282.0,
+     "lowest": 280.0,
+     "highest": 283.0
+    },
+    "pp16384": {
+     "median": 755.0,
+     "lowest": 751.0,
+     "highest": 756.0
+    },
+    "pp65536": {
+     "median": 1163.0,
+     "lowest": 1158.0,
+     "highest": 1164.0
+    }
+   },
+   "lowest_free_ram_mib": 5910
+  },
+  "first-patch": {
+   "counted_runs": 5,
+   "write_tok_s": {
+    "conv": {
+     "median": 192.9,
+     "lowest": 189.1,
+     "highest": 200.1
+    },
+    "prose": {
+     "median": 192.9,
+     "lowest": 190.8,
+     "highest": 193.8
+    },
+    "struct": {
+     "median": 618.0,
+     "lowest": 617.1,
+     "highest": 621.8
+    }
+   },
+   "first_token_s": {
+    "2811": {
+     "median": 4.34,
+     "lowest": 4.34,
+     "highest": 4.37
+    },
+    "14856": {
+     "median": 14.46,
+     "lowest": 14.42,
+     "highest": 14.48
+    },
+    "59331": {
+     "median": 46.22,
+     "lowest": 46.14,
+     "highest": 46.25
+    }
+   },
+   "tool_prompt_tok_s": {
+    "pp3072": {
+     "median": 741.0,
+     "lowest": 735.0,
+     "highest": 741.0
+    },
+    "pp16384": {
+     "median": 1217.0,
+     "lowest": 1216.0,
+     "highest": 1220.0
+    },
+    "pp65536": {
+     "median": 1389.0,
+     "lowest": 1388.0,
+     "highest": 1391.0
+    }
+   },
+   "lowest_free_ram_mib": 5873
+  },
+  "older-development-build-first-patch": {
+   "counted_runs": 5,
+   "write_tok_s": {
+    "conv": {
+     "median": 190.7,
+     "lowest": 189.9,
+     "highest": 197.0
+    },
+    "prose": {
+     "median": 192.4,
+     "lowest": 191.0,
+     "highest": 195.3
+    },
+    "struct": {
+     "median": 619.2,
+     "lowest": 595.6,
+     "highest": 621.9
+    }
+   },
+   "first_token_s": {
+    "2811": {
+     "median": 4.34,
+     "lowest": 4.34,
+     "highest": 4.35
+    },
+    "14856": {
+     "median": 14.46,
+     "lowest": 14.45,
+     "highest": 14.48
+    },
+    "59331": {
+     "median": 46.23,
+     "lowest": 46.19,
+     "highest": 46.26
+    }
+   },
+   "tool_prompt_tok_s": {
+    "pp3072": {
+     "median": 740.0,
+     "lowest": 738.0,
+     "highest": 742.0
+    },
+    "pp16384": {
+     "median": 1217.0,
+     "lowest": 1216.0,
+     "highest": 1218.0
+    },
+    "pp65536": {
+     "median": 1389.0,
+     "lowest": 1388.0,
+     "highest": 1390.0
+    }
+   },
+   "lowest_free_ram_mib": 5838
+  }
+ }
+}

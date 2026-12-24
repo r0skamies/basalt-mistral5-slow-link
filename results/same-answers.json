@@ -1,5 +1,6 @@
 {
- "setup": "patched, share 112",
+ "setup": "new patch, all switches on",
+ "control": "official v0.11.0 on two cards with the same settings, run twice",
  "limits": {
   "mean": "control + 0.03",
   "flip_pct": "control + 1",
@@ -7,27 +8,27 @@
   "bad": 0
  },
  "ok": true,
- "control": {
-  "positions": 879,
-  "mean": 0.0224,
-  "worst": 0.609,
-  "clear": 806,
-  "flips": 1,
-  "flip_pct": 0.12,
-  "lost": 0,
-  "bad": 0
- },
- "patched": {
-  "positions": 821,
-  "mean": 0.0216,
-  "worst": 0.434,
-  "clear": 755,
+ "control_result": {
+  "positions": 1471,
+  "mean": 0.0247,
+  "worst": 0.477,
+  "clear": 1339,
   "flips": 0,
   "flip_pct": 0.0,
   "lost": 0,
   "bad": 0
  },
- "lengths": {
+ "patched_result": {
+  "positions": 1408,
+  "mean": 0.0254,
+  "worst": 0.466,
+  "clear": 1284,
+  "flips": 0,
+  "flip_pct": 0.0,
+  "lost": 0,
+  "bad": 0
+ },
+ "text_tokens": {
   "code-200": 200,
   "prose-200": 200,
   "math-200": 200,
@@ -55,27 +56,118 @@
   "code-1000": 1000,
   "prose-1000": 1000,
   "math-1000": 1000,
+  "code-2303": 2303,
+  "prose-2303": 2303,
+  "math-2303": 2303,
+  "code-2304": 2304,
+  "prose-2304": 2304,
+  "math-2304": 2304,
+  "code-2305": 2305,
+  "prose-2305": 2305,
+  "math-2305": 2305,
+  "code-2337": 2337,
+  "prose-2337": 2337,
+  "math-2337": 2337,
   "code-3000": 3000,
   "prose-3000": 3000,
   "math-3000": 3000,
+  "code-4999": 4999,
+  "prose-4999": 4999,
+  "math-4999": 4999,
+  "code-5000": 5000,
+  "prose-5000": 5000,
+  "math-5000": 5000,
+  "code-5001": 5001,
+  "prose-5001": 5001,
+  "math-5001": 5001,
+  "code-5033": 5033,
+  "prose-5033": 5033,
+  "math-5033": 5033,
   "key-8193": 8193,
   "key-16385": 16385,
   "key-16417": 16417,
   "key-60000": 60000,
   "key-120000": 120000
  },
- "control_keys": [
-  true,
-  true,
-  true,
-  true,
-  true
- ],
- "patched_keys": [
-  true,
-  true,
-  true,
-  true,
-  true
- ]
+ "long_text_codes_found": {
+  "control": [
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "patched": [
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "codes_in_chat": {
+  "control-a": {
+   "right": 15,
+   "of": 15,
+   "prompt_tokens": [
+    338,
+    368,
+    2077,
+    2228,
+    2767,
+    4508,
+    4687,
+    14587,
+    52776,
+    14767,
+    16657,
+    16807,
+    19087,
+    19267,
+    22807
+   ]
+  },
+  "control-b": {
+   "right": 15,
+   "of": 15,
+   "prompt_tokens": [
+    338,
+    368,
+    2077,
+    2228,
+    2767,
+    4508,
+    4687,
+    14587,
+    52776,
+    14767,
+    16657,
+    16807,
+    19087,
+    19267,
+    22807
+   ]
+  },
+  "final": {
+   "right": 15,
+   "of": 15,
+   "prompt_tokens": [
+    338,
+    368,
+    2077,
+    2228,
+    2767,
+    4508,
+    4687,
+    14587,
+    52776,
+    14767,
+    16657,
+    16807,
+    19087,
+    19267,
+    22807
+   ]
+  }
+ }
 }

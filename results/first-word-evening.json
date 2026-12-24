@@ -1,0 +1,338 @@
+{
+ "measured": "2026-12-23 evening, two passes, the two builds in turn",
+ "how": "chat server on this PC, thinking on (server default), one request at a time, measured by the client; every reply had to contain a hidden code",
+ "setups": {
+  "new-patch": [
+   {
+    "additions_to_a_cached_16K_chat": [
+     {
+      "new_tokens": 300,
+      "first_token_s": 0.809
+     },
+     {
+      "new_tokens": 300,
+      "first_token_s": 0.56
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 0.616
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 0.684
+     },
+     {
+      "new_tokens": 780,
+      "first_token_s": 1.039
+     },
+     {
+      "new_tokens": 780,
+      "first_token_s": 1.041
+     },
+     {
+      "new_tokens": 1410,
+      "first_token_s": 1.797
+     },
+     {
+      "new_tokens": 1410,
+      "first_token_s": 1.775
+     },
+     {
+      "new_tokens": 2760,
+      "first_token_s": 3.122
+     },
+     {
+      "new_tokens": 2760,
+      "first_token_s": 3.107
+     }
+    ],
+    "fresh_prompts": [
+     {
+      "prompt_tokens": 2768,
+      "first_token_s": 3.113
+     },
+     {
+      "prompt_tokens": 2768,
+      "first_token_s": 3.056
+     },
+     {
+      "prompt_tokens": 14587,
+      "first_token_s": 4.387
+     },
+     {
+      "prompt_tokens": 14587,
+      "first_token_s": 4.404
+     },
+     {
+      "prompt_tokens": 58234,
+      "first_token_s": 11.447
+     }
+    ],
+    "writing_tok_s": {
+     "conversation": [
+      167.9,
+      174.2
+     ],
+     "code": [
+      169.6,
+      168.3
+     ],
+     "prose": [
+      149.9,
+      151.0
+     ]
+    },
+    "wrong_answers": 0,
+    "lowest_free_ram_mib": 6970
+   },
+   {
+    "additions_to_a_cached_16K_chat": [
+     {
+      "new_tokens": 300,
+      "first_token_s": 0.804
+     },
+     {
+      "new_tokens": 300,
+      "first_token_s": 0.568
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 0.619
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 0.676
+     },
+     {
+      "new_tokens": 780,
+      "first_token_s": 1.042
+     },
+     {
+      "new_tokens": 780,
+      "first_token_s": 1.045
+     },
+     {
+      "new_tokens": 1410,
+      "first_token_s": 1.779
+     },
+     {
+      "new_tokens": 1410,
+      "first_token_s": 1.771
+     },
+     {
+      "new_tokens": 2760,
+      "first_token_s": 3.132
+     },
+     {
+      "new_tokens": 2760,
+      "first_token_s": 3.159
+     }
+    ],
+    "fresh_prompts": [
+     {
+      "prompt_tokens": 2768,
+      "first_token_s": 3.102
+     },
+     {
+      "prompt_tokens": 2768,
+      "first_token_s": 3.06
+     },
+     {
+      "prompt_tokens": 14587,
+      "first_token_s": 4.387
+     },
+     {
+      "prompt_tokens": 14587,
+      "first_token_s": 4.393
+     },
+     {
+      "prompt_tokens": 58234,
+      "first_token_s": 11.435
+     }
+    ],
+    "writing_tok_s": {
+     "conversation": [
+      164.6,
+      179.9
+     ],
+     "code": [
+      164.6,
+      176.0
+     ],
+     "prose": [
+      152.9,
+      158.3
+     ]
+    },
+    "wrong_answers": 0,
+    "lowest_free_ram_mib": 6794
+   }
+  ],
+  "first-patch": [
+   {
+    "additions_to_a_cached_16K_chat": [
+     {
+      "new_tokens": 300,
+      "first_token_s": 0.672
+     },
+     {
+      "new_tokens": 300,
+      "first_token_s": 0.514
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 2.621
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 2.633
+     },
+     {
+      "new_tokens": 780,
+      "first_token_s": 2.948
+     },
+     {
+      "new_tokens": 780,
+      "first_token_s": 2.943
+     },
+     {
+      "new_tokens": 1410,
+      "first_token_s": 3.45
+     },
+     {
+      "new_tokens": 1410,
+      "first_token_s": 3.449
+     },
+     {
+      "new_tokens": 2760,
+      "first_token_s": 4.454
+     },
+     {
+      "new_tokens": 2760,
+      "first_token_s": 4.43
+     }
+    ],
+    "fresh_prompts": [
+     {
+      "prompt_tokens": 2768,
+      "first_token_s": 4.354
+     },
+     {
+      "prompt_tokens": 2768,
+      "first_token_s": 4.313
+     },
+     {
+      "prompt_tokens": 14587,
+      "first_token_s": 14.222
+     },
+     {
+      "prompt_tokens": 14587,
+      "first_token_s": 14.234
+     },
+     {
+      "prompt_tokens": 58234,
+      "first_token_s": 45.513
+     }
+    ],
+    "writing_tok_s": {
+     "conversation": [
+      170.3,
+      173.4
+     ],
+     "code": [
+      167.4,
+      172.2
+     ],
+     "prose": [
+      155.3,
+      153.8
+     ]
+    },
+    "wrong_answers": 0,
+    "lowest_free_ram_mib": 6335
+   },
+   {
+    "additions_to_a_cached_16K_chat": [
+     {
+      "new_tokens": 300,
+      "first_token_s": 0.663
+     },
+     {
+      "new_tokens": 300,
+      "first_token_s": 0.503
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 2.601
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 2.627
+     },
+     {
+      "new_tokens": 780,
+      "first_token_s": 2.929
+     },
+     {
+      "new_tokens": 780,
+      "first_token_s": 2.93
+     },
+     {
+      "new_tokens": 1410,
+      "first_token_s": 3.417
+     },
+     {
+      "new_tokens": 1410,
+      "first_token_s": 3.414
+     },
+     {
+      "new_tokens": 2760,
+      "first_token_s": 4.434
+     },
+     {
+      "new_tokens": 2760,
+      "first_token_s": 4.413
+     }
+    ],
+    "fresh_prompts": [
+     {
+      "prompt_tokens": 2768,
+      "first_token_s": 4.352
+     },
+     {
+      "prompt_tokens": 2768,
+      "first_token_s": 4.319
+     },
+     {
+      "prompt_tokens": 14587,
+      "first_token_s": 14.227
+     },
+     {
+      "prompt_tokens": 14587,
+      "first_token_s": 14.258
+     },
+     {
+      "prompt_tokens": 58234,
+      "first_token_s": 45.46
+     }
+    ],
+    "writing_tok_s": {
+     "conversation": [
+      171.2,
+      177.0
+     ],
+     "code": [
+      167.1,
+      173.2
+     ],
+     "prose": [
+      154.6,
+      157.0
+     ]
+    },
+    "wrong_answers": 0,
+    "lowest_free_ram_mib": 6395
+   }
+  ]
+ }
+}

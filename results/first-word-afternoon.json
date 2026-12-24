@@ -1,0 +1,396 @@
+{
+ "measured": "2026-12-23 afternoon, one pass",
+ "how": "as in first-word-evening.json",
+ "setups": {
+  "official-one-card": {
+   "writing_tok_s": {
+    "conversation": [
+     118.5,
+     120.5,
+     118.2
+    ],
+    "code": [
+     110.9,
+     118.7,
+     124.7
+    ],
+    "prose": [
+     104.9,
+     108.3,
+     107.3
+    ]
+   },
+   "fresh_prompts": [
+    {
+     "prompt_tokens": 14588,
+     "first_token_s": 4.075,
+     "code_found": true
+    },
+    {
+     "prompt_tokens": 14586,
+     "first_token_s": 3.959,
+     "code_found": true
+    },
+    {
+     "prompt_tokens": 14587,
+     "first_token_s": 3.963,
+     "code_found": true
+    },
+    {
+     "prompt_tokens": 58230,
+     "first_token_s": 11.18,
+     "code_found": true
+    },
+    {
+     "prompt_tokens": 58237,
+     "first_token_s": 11.123,
+     "code_found": true
+    },
+    {
+     "prompt_tokens": 58237,
+     "first_token_s": 11.11,
+     "code_found": true
+    }
+   ],
+   "additions_to_a_cached_16K_chat": [
+    {
+     "new_tokens": 180,
+     "first_token_s": 0.807,
+     "code_found": true
+    },
+    {
+     "new_tokens": 300,
+     "first_token_s": 0.895,
+     "code_found": true
+    },
+    {
+     "new_tokens": 420,
+     "first_token_s": 3.315,
+     "code_found": true
+    },
+    {
+     "new_tokens": 2759,
+     "first_token_s": 3.446,
+     "code_found": true
+    }
+   ],
+   "agent_steps": [
+    {
+     "new_tokens": 21876,
+     "first_token_s": 4.567
+    },
+    {
+     "new_tokens": 420,
+     "first_token_s": 3.314
+    },
+    {
+     "new_tokens": 420,
+     "first_token_s": 3.303
+    },
+    {
+     "new_tokens": 420,
+     "first_token_s": 3.305
+    }
+   ],
+   "two_agents_at_once": [
+    [
+     {
+      "new_tokens": 21877,
+      "first_token_s": 4.57
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 8.291
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 6.759
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 6.768
+     }
+    ],
+    [
+     {
+      "new_tokens": 21876,
+      "first_token_s": 9.562
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 7.046
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 6.796
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 6.829
+     }
+    ]
+   ],
+   "lowest_free_ram_mib": 6473
+  },
+  "official-one-card-two-requests-at-once": {
+   "writing_tok_s": {
+    "conversation": [
+     112.9,
+     116.5,
+     116.3
+    ],
+    "code": [
+     108.0,
+     112.3,
+     108.5
+    ],
+    "prose": [
+     100.6,
+     102.1,
+     102.7
+    ]
+   },
+   "fresh_prompts": [
+    {
+     "prompt_tokens": 14587,
+     "first_token_s": 4.086,
+     "code_found": true
+    },
+    {
+     "prompt_tokens": 14588,
+     "first_token_s": 3.985,
+     "code_found": true
+    },
+    {
+     "prompt_tokens": 14588,
+     "first_token_s": 3.971,
+     "code_found": true
+    },
+    {
+     "prompt_tokens": 58237,
+     "first_token_s": 14.35,
+     "code_found": true
+    },
+    {
+     "prompt_tokens": 58236,
+     "first_token_s": 14.306,
+     "code_found": true
+    },
+    {
+     "prompt_tokens": 58237,
+     "first_token_s": 14.28,
+     "code_found": true
+    }
+   ],
+   "additions_to_a_cached_16K_chat": [
+    {
+     "new_tokens": 180,
+     "first_token_s": 0.89,
+     "code_found": true
+    },
+    {
+     "new_tokens": 300,
+     "first_token_s": 0.815,
+     "code_found": true
+    },
+    {
+     "new_tokens": 420,
+     "first_token_s": 3.333,
+     "code_found": true
+    },
+    {
+     "new_tokens": 2759,
+     "first_token_s": 6.531,
+     "code_found": true
+    }
+   ],
+   "agent_steps": [
+    {
+     "new_tokens": 21878,
+     "first_token_s": 7.343
+    },
+    {
+     "new_tokens": 420,
+     "first_token_s": 3.336
+    },
+    {
+     "new_tokens": 420,
+     "first_token_s": 3.323
+    },
+    {
+     "new_tokens": 420,
+     "first_token_s": 3.327
+    }
+   ],
+   "two_agents_at_once": [
+    [
+     {
+      "new_tokens": 21876,
+      "first_token_s": 15.284
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 6.678
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 3.318
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 3.315
+     }
+    ],
+    [
+     {
+      "new_tokens": 21878,
+      "first_token_s": 7.326
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 6.89
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 3.363
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 3.359
+     }
+    ]
+   ],
+   "lowest_free_ram_mib": 6431
+  },
+  "first-patch": {
+   "writing_tok_s": {
+    "conversation": [
+     166.2,
+     176.3,
+     174.1
+    ],
+    "code": [
+     164.4,
+     168.3,
+     184.4
+    ],
+    "prose": [
+     154.0,
+     156.4,
+     159.8
+    ]
+   },
+   "fresh_prompts": [
+    {
+     "prompt_tokens": 14587,
+     "first_token_s": 14.236,
+     "code_found": true
+    },
+    {
+     "prompt_tokens": 14586,
+     "first_token_s": 14.233,
+     "code_found": true
+    },
+    {
+     "prompt_tokens": 14588,
+     "first_token_s": 14.188,
+     "code_found": true
+    },
+    {
+     "prompt_tokens": 58236,
+     "first_token_s": 45.449,
+     "code_found": true
+    },
+    {
+     "prompt_tokens": 58236,
+     "first_token_s": 45.463,
+     "code_found": true
+    },
+    {
+     "prompt_tokens": 58234,
+     "first_token_s": 45.438,
+     "code_found": true
+    }
+   ],
+   "additions_to_a_cached_16K_chat": [
+    {
+     "new_tokens": 180,
+     "first_token_s": 0.492,
+     "code_found": true
+    },
+    {
+     "new_tokens": 300,
+     "first_token_s": 0.479,
+     "code_found": true
+    },
+    {
+     "new_tokens": 420,
+     "first_token_s": 2.595,
+     "code_found": true
+    },
+    {
+     "new_tokens": 2759,
+     "first_token_s": 4.396,
+     "code_found": true
+    }
+   ],
+   "agent_steps": [
+    {
+     "new_tokens": 21877,
+     "first_token_s": 19.746
+    },
+    {
+     "new_tokens": 420,
+     "first_token_s": 2.578
+    },
+    {
+     "new_tokens": 420,
+     "first_token_s": 2.567
+    },
+    {
+     "new_tokens": 420,
+     "first_token_s": 2.566
+    }
+   ],
+   "two_agents_at_once": [
+    [
+     {
+      "new_tokens": 21878,
+      "first_token_s": 39.649
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 5.81
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 5.565
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 5.491
+     }
+    ],
+    [
+     {
+      "new_tokens": 21878,
+      "first_token_s": 19.74
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 22.612
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 5.581
+     },
+     {
+      "new_tokens": 420,
+      "first_token_s": 5.569
+     }
+    ]
+   ],
+   "lowest_free_ram_mib": 5755
+  }
+ }
+}

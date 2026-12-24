@@ -1,0 +1,111 @@
+{
+ "how": "seconds from sending to the last token, three times each; the 1,000-token rows are a second question about the same cached text",
+ "setups": {
+  "new-patch": {
+   "8K text, 300 tokens": [
+    {
+     "total_s": 5.92,
+     "first_token_s": 3.871,
+     "output_tokens": 300
+    },
+    {
+     "total_s": 5.73,
+     "first_token_s": 3.793,
+     "output_tokens": 300
+    },
+    {
+     "total_s": 5.75,
+     "first_token_s": 3.789,
+     "output_tokens": 300
+    }
+   ],
+   "cached 8K text, 1000 tokens": [
+    {
+     "total_s": 6.2,
+     "first_token_s": 0.032,
+     "output_tokens": 1000
+    },
+    {
+     "total_s": 6.14,
+     "first_token_s": 0.029,
+     "output_tokens": 1000
+    },
+    {
+     "total_s": 6.16,
+     "first_token_s": 0.029,
+     "output_tokens": 1000
+    }
+   ],
+   "16K text, 300 tokens": [
+    {
+     "total_s": 6.67,
+     "first_token_s": 4.688,
+     "output_tokens": 300
+    },
+    {
+     "total_s": 6.38,
+     "first_token_s": 4.426,
+     "output_tokens": 300
+    },
+    {
+     "total_s": 6.46,
+     "first_token_s": 4.428,
+     "output_tokens": 300
+    }
+   ]
+  },
+  "first-patch": {
+   "8K text, 300 tokens": [
+    {
+     "total_s": 10.67,
+     "first_token_s": 8.81,
+     "output_tokens": 300
+    },
+    {
+     "total_s": 10.58,
+     "first_token_s": 8.818,
+     "output_tokens": 300
+    },
+    {
+     "total_s": 10.57,
+     "first_token_s": 8.826,
+     "output_tokens": 300
+    }
+   ],
+   "cached 8K text, 1000 tokens": [
+    {
+     "total_s": 6.2,
+     "first_token_s": 0.031,
+     "output_tokens": 1000
+    },
+    {
+     "total_s": 6.03,
+     "first_token_s": 0.029,
+     "output_tokens": 1000
+    },
+    {
+     "total_s": 6.28,
+     "first_token_s": 0.029,
+     "output_tokens": 1000
+    }
+   ],
+   "16K text, 300 tokens": [
+    {
+     "total_s": 17.16,
+     "first_token_s": 15.425,
+     "output_tokens": 300
+    },
+    {
+     "total_s": 17.27,
+     "first_token_s": 15.393,
+     "output_tokens": 300
+    },
+    {
+     "total_s": 17.15,
+     "first_token_s": 15.393,
+     "output_tokens": 300
+    }
+   ]
+  }
+ }
+}

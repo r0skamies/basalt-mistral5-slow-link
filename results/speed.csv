@@ -1,241 +1,235 @@
 stage,setup,round,counted,test,prompt_tokens,first_token_s,real_tok_s,tool_tok_s,output_tokens,write_tok_s
-round2,patched-share-112-final,1,yes,tg conv,,,,,1200,182.532
-round2,patched-share-112-final,1,yes,tg struct,,,,,7447,606.932
-round2,patched-share-112-final,1,yes,tg prose,,,,,1200,180.701
-round2,patched-share-112-final,1,yes,pp3072,2811,4.40262,638.483,728.805,,
-round2,patched-share-112-final,1,yes,pp16384,14856,14.5883,1018.35,1204.67,,
-round2,patched-share-112-final,1,yes,pp65536,59331,46.3756,1279.36,1383.97,,
-round2,patched-share-112-final,2,yes,tg conv,,,,,1200,201.674
-round2,patched-share-112-final,2,yes,tg struct,,,,,7450,608.72
-round2,patched-share-112-final,2,yes,tg prose,,,,,1200,193.38
-round2,patched-share-112-final,2,yes,pp3072,2811,4.38784,640.634,732.413,,
-round2,patched-share-112-final,2,yes,pp16384,14856,14.619,1016.21,1203.79,,
-round2,patched-share-112-final,2,yes,pp65536,59331,46.492,1276.16,1380.98,,
-round2,patched-share-112-final,3,yes,tg conv,,,,,1200,200.02
-round2,patched-share-112-final,3,yes,tg struct,,,,,7442,623.983
-round2,patched-share-112-final,3,yes,tg prose,,,,,1200,191.687
-round2,patched-share-112-final,3,yes,pp3072,2811,4.35917,644.848,736.828,,
-round2,patched-share-112-final,3,yes,pp16384,14856,14.5359,1022.02,1209.48,,
-round2,patched-share-112-final,3,yes,pp65536,59331,46.2672,1282.35,1387.05,,
-round2,patched-share-112-final,4,yes,tg conv,,,,,1200,192.037
-round2,patched-share-112-final,4,yes,tg struct,,,,,7450,621.543
-round2,patched-share-112-final,4,yes,tg prose,,,,,1200,192.117
-round2,patched-share-112-final,4,yes,pp3072,2811,4.35177,645.944,738.183,,
-round2,patched-share-112-final,4,yes,pp16384,14856,14.5325,1022.26,1209.57,,
-round2,patched-share-112-final,4,yes,pp65536,59331,46.2603,1282.55,1387.18,,
-round2,patched-share-112-final,5,yes,tg conv,,,,,1200,197.612
-round2,patched-share-112-final,5,yes,tg struct,,,,,7445,614.812
-round2,patched-share-112-final,5,yes,tg prose,,,,,1200,185.799
-round2,patched-share-112-final,5,yes,pp3072,2811,4.36373,644.173,738.377,,
-round2,patched-share-112-final,5,yes,pp16384,14856,14.5447,1021.4,1209.08,,
-round2,patched-share-112-final,5,yes,pp65536,59331,46.3096,1281.18,1386.04,,
-round2,patched-share-128,1,yes,tg conv,,,,,1200,189.313
-round2,patched-share-128,1,yes,tg struct,,,,,7452,613.081
-round2,patched-share-128,1,yes,tg prose,,,,,1200,188.359
-round2,patched-share-128,1,yes,pp3072,2811,4.36906,643.388,743.454,,
-round2,patched-share-128,1,yes,pp16384,14856,14.6324,1015.28,1208.2,,
-round2,patched-share-128,1,yes,pp65536,59331,47.229,1256.24,1357.66,,
-round2,patched-share-128,2,yes,tg conv,,,,,1200,180.186
-round2,patched-share-128,2,yes,tg struct,,,,,7700,559.764
-round2,patched-share-128,2,yes,tg prose,,,,,1131,185.55
-round2,patched-share-128,2,yes,pp3072,2811,4.35997,644.73,744.636,,
-round2,patched-share-128,2,yes,pp16384,14856,14.5767,1019.16,1211.94,,
-round2,patched-share-128,2,yes,pp65536,59331,47.1423,1258.55,1359.84,,
-round2,patched-share-128,3,yes,tg conv,,,,,1200,188.742
-round2,patched-share-128,3,yes,tg struct,,,,,7583,586.938
-round2,patched-share-128,3,yes,tg prose,,,,,1103,188.828
-round2,patched-share-128,3,yes,pp3072,2811,4.33039,649.134,750.801,,
-round2,patched-share-128,3,yes,pp16384,14856,14.5451,1021.38,1214.42,,
-round2,patched-share-128,3,yes,pp65536,59331,47.1522,1258.29,1359.46,,
-round2,patched-share-128,4,yes,tg conv,,,,,1200,189.603
-round2,patched-share-128,4,yes,tg struct,,,,,7447,611.387
-round2,patched-share-128,4,yes,tg prose,,,,,1200,187.547
-round2,patched-share-128,4,yes,pp3072,2811,4.33205,648.885,750.4,,
-round2,patched-share-128,4,yes,pp16384,14856,14.5395,1021.77,1215.91,,
-round2,patched-share-128,4,yes,pp65536,59331,47.1482,1258.39,1359.87,,
-round2,patched-share-128,5,yes,tg conv,,,,,1200,190.277
-round2,patched-share-128,5,yes,tg struct,,,,,7447,627.206
-round2,patched-share-128,5,yes,tg prose,,,,,1174,195.214
-round2,patched-share-128,5,yes,pp3072,2811,4.33076,649.078,750.4,,
-round2,patched-share-128,5,yes,pp16384,14856,14.5326,1022.25,1216.31,,
-round2,patched-share-128,5,yes,pp65536,59331,47.0694,1260.5,1361.83,,
-round2,patched-share-128-6-workers,1,yes,tg conv,,,,,1200,185.825
-round2,patched-share-128-6-workers,1,yes,tg struct,,,,,7447,609.511
-round2,patched-share-128-6-workers,1,yes,tg prose,,,,,1200,189.194
-round2,patched-share-128-6-workers,1,yes,pp3072,2811,4.35205,645.902,745.623,,
-round2,patched-share-128-6-workers,1,yes,pp16384,14856,14.5399,1021.74,1214.42,,
-round2,patched-share-128-6-workers,1,yes,pp65536,59331,47.0463,1261.12,1362.15,,
-round2,patched-share-128-6-workers,2,yes,tg conv,,,,,1200,192.753
-round2,patched-share-128-6-workers,2,yes,tg struct,,,,,7447,614.901
-round2,patched-share-128-6-workers,2,yes,tg prose,,,,,1200,189.928
-round2,patched-share-128-6-workers,2,yes,pp3072,2811,4.36788,643.561,743.651,,
-round2,patched-share-128-6-workers,2,yes,pp16384,14856,14.5959,1017.82,1210.76,,
-round2,patched-share-128-6-workers,2,yes,pp65536,59331,47.2002,1257.01,1358.19,,
-round2,patched-share-128-6-workers,3,yes,tg conv,,,,,1200,185.202
-round2,patched-share-128-6-workers,3,yes,tg struct,,,,,7447,617.245
-round2,patched-share-128-6-workers,3,yes,tg prose,,,,,1200,190.637
-round2,patched-share-128-6-workers,3,yes,pp3072,2811,4.33738,648.087,748.403,,
-round2,patched-share-128-6-workers,3,yes,pp16384,14856,14.5498,1021.04,1214.02,,
-round2,patched-share-128-6-workers,3,yes,pp65536,59331,47.0728,1260.41,1361.83,,
-round2,patched-share-128-6-workers,4,yes,tg conv,,,,,1200,191.635
-round2,patched-share-128-6-workers,4,yes,tg struct,,,,,7447,624.204
-round2,patched-share-128-6-workers,4,yes,tg prose,,,,,1200,199.737
-round2,patched-share-128-6-workers,4,yes,pp3072,2811,4.32407,650.081,751.403,,
-round2,patched-share-128-6-workers,4,yes,pp16384,14856,14.5174,1023.32,1217.41,,
-round2,patched-share-128-6-workers,4,yes,pp65536,59331,47.0339,1261.45,1362.83,,
-round2,patched-share-128-6-workers,5,yes,tg conv,,,,,1200,184.542
-round2,patched-share-128-6-workers,5,yes,tg struct,,,,,7447,622.81
-round2,patched-share-128-6-workers,5,yes,tg prose,,,,,1200,192.385
-round2,patched-share-128-6-workers,5,yes,pp3072,2811,4.32499,649.943,751.203,,
-round2,patched-share-128-6-workers,5,yes,pp16384,14856,14.5096,1023.88,1218.6,,
-round2,patched-share-128-6-workers,5,yes,pp65536,59331,47.0203,1261.82,1363.27,,
-round2,official-one-card,1,yes,tg conv,,,,,1200,100.008
-round2,official-one-card,1,yes,tg struct,,,,,7450,416.765
-round2,official-one-card,1,yes,tg prose,,,,,1200,103.466
-round2,official-one-card,1,yes,pp3072,2811,3.46355,811.595,892.948,,
-round2,official-one-card,1,yes,pp16384,14856,3.97574,3736.66,4457.25,,
-round2,official-one-card,1,yes,pp65536,59331,11.4823,5167.16,5480.42,,
-round2,official-one-card,2,no,tg conv,,,,,1200,98.174
-round2,official-one-card,2,no,tg struct,,,,,7450,414.183
-round2,official-one-card,2,no,tg prose,,,,,1200,104.28
-round2,official-one-card,2,no,pp3072,2811,3.46064,812.277,892.948,,
-round2,official-one-card,2,no,pp16384,14856,3.99073,3722.63,4438.6,,
-round2,official-one-card,2,no,pp65536,59331,15.0127,3952.05,4110.79,,
-round2,official-one-card,3,yes,tg conv,,,,,1200,103.059
-round2,official-one-card,3,yes,tg struct,,,,,7450,418.739
-round2,official-one-card,3,yes,tg prose,,,,,1126,103.906
-round2,official-one-card,3,yes,pp3072,2811,3.45413,813.808,896.079,,
-round2,official-one-card,3,yes,pp16384,14856,3.95788,3753.53,4473.35,,
-round2,official-one-card,3,yes,pp65536,59331,14.0992,4208.12,4426.7,,
-round2,official-one-card,4,yes,tg conv,,,,,1200,103.671
-round2,official-one-card,4,yes,tg struct,,,,,7786,380.521
-round2,official-one-card,4,yes,tg prose,,,,,1200,100.483
-round2,official-one-card,4,yes,pp3072,2811,3.46016,812.39,899.808,,
-round2,official-one-card,4,yes,pp16384,14856,3.97019,3741.89,4490.93,,
-round2,official-one-card,4,yes,pp65536,59331,11.9462,4966.53,5264.97,,
-round2,official-one-card,5,yes,tg conv,,,,,1200,100.952
-round2,official-one-card,5,yes,tg struct,,,,,7447,432.251
-round2,official-one-card,5,yes,tg prose,,,,,1200,103.649
-round2,official-one-card,5,yes,pp3072,2811,3.44649,815.613,900.096,,
-round2,official-one-card,5,yes,pp16384,14856,3.94738,3763.51,4493.65,,
-round2,official-one-card,5,yes,pp65536,59331,15.0941,3930.73,4117.63,,
-round1,official-one-card,1,yes,tg conv,,,,,1200,97.9952
-round1,official-one-card,1,yes,tg struct,,,,,7448,414.831
-round1,official-one-card,1,yes,tg prose,,,,,1200,100.797
-round1,official-one-card,1,yes,pp3072,2811,3.48258,807.16,887.591,,
-round1,official-one-card,1,yes,pp16384,14856,3.96374,3747.98,4459.92,,
-round1,official-one-card,1,yes,pp65536,59331,11.4638,5175.53,5489.54,,
-round1,official-one-card,2,yes,tg conv,,,,,1200,101.949
-round1,official-one-card,2,yes,tg struct,,,,,7466,413.15
-round1,official-one-card,2,yes,tg prose,,,,,1200,103.535
-round1,official-one-card,2,yes,pp3072,2811,3.4653,811.185,896.365,,
-round1,official-one-card,2,yes,pp16384,14856,3.96055,3750.99,4482.8,,
-round1,official-one-card,2,yes,pp65536,59331,11.5002,5159.15,5467.79,,
-round1,official-one-card,3,yes,tg conv,,,,,1200,98.3034
-round1,official-one-card,3,yes,tg struct,,,,,7450,423.975
-round1,official-one-card,3,yes,tg prose,,,,,1115,105.046
-round1,official-one-card,3,yes,pp3072,2811,3.46522,811.204,896.365,,
-round1,official-one-card,3,yes,pp16384,14856,3.96598,3745.86,4476.05,,
-round1,official-one-card,3,yes,pp65536,59331,11.5029,5157.92,5474.35,,
-round1,official-one-card,4,yes,tg conv,,,,,1200,106.087
-round1,official-one-card,4,yes,tg struct,,,,,7696,384.581
-round1,official-one-card,4,yes,tg prose,,,,,1063,104.987
-round1,official-one-card,4,yes,pp3072,2811,3.46234,811.879,897.223,,
-round1,official-one-card,4,yes,pp16384,14856,3.96236,3749.28,4481.45,,
-round1,official-one-card,4,yes,pp65536,59331,11.5071,5156.03,5468.8,,
-round1,official-one-card,5,yes,tg conv,,,,,1200,94.1937
-round1,official-one-card,5,yes,tg struct,,,,,7448,388.536
-round1,official-one-card,5,yes,tg prose,,,,,1200,96.6316
-round1,official-one-card,5,yes,pp3072,2811,3.55946,789.727,872.169,,
-round1,official-one-card,5,yes,pp16384,14856,4.03449,3682.25,4399.17,,
-round1,official-one-card,5,yes,pp65536,59331,12.1689,4875.64,5156.53,,
-round1,official-two-cards,1,yes,tg conv,,,,,1200,104.407
-round1,official-two-cards,1,yes,tg struct,,,,,7450,376.282
-round1,official-two-cards,1,yes,tg prose,,,,,1200,114.093
-round1,official-two-cards,1,yes,pp3072,2811,11.0889,253.497,282.598,,
-round1,official-two-cards,1,yes,pp16384,14856,22.5687,658.258,754.112,,
-round1,official-two-cards,1,yes,pp65536,59331,55.1507,1075.8,1161.17,,
-round1,official-two-cards,2,yes,tg conv,,,,,1200,103.301
-round1,official-two-cards,2,yes,tg struct,,,,,7450,378.182
-round1,official-two-cards,2,yes,tg prose,,,,,1200,116.732
-round1,official-two-cards,2,yes,pp3072,2811,11.0802,253.695,282.825,,
-round1,official-two-cards,2,yes,pp16384,14856,22.5703,658.211,753.959,,
-round1,official-two-cards,2,yes,pp65536,59331,55.1058,1076.68,1162.26,,
-round1,official-two-cards,3,yes,tg conv,,,,,1200,106.952
-round1,official-two-cards,3,yes,tg struct,,,,,7448,377.695
-round1,official-two-cards,3,yes,tg prose,,,,,1200,119.487
-round1,official-two-cards,3,yes,pp3072,2811,11.0192,255.1,284.37,,
-round1,official-two-cards,3,yes,pp16384,14856,22.4368,662.127,758.462,,
-round1,official-two-cards,3,yes,pp65536,59331,54.9098,1080.52,1165.87,,
-round1,official-two-cards,4,yes,tg conv,,,,,1200,103.357
-round1,official-two-cards,4,yes,tg struct,,,,,7452,375.845
-round1,official-two-cards,4,yes,tg prose,,,,,1200,116.977
-round1,official-two-cards,4,yes,pp3072,2811,11.1638,251.797,280.707,,
-round1,official-two-cards,4,yes,pp16384,14856,22.6813,654.988,750.379,,
-round1,official-two-cards,4,yes,pp65536,59331,55.3687,1071.56,1156.71,,
-round1,official-two-cards,5,yes,tg conv,,,,,1200,101.735
-round1,official-two-cards,5,yes,tg struct,,,,,7445,375.398
-round1,official-two-cards,5,yes,tg prose,,,,,1200,117.999
-round1,official-two-cards,5,yes,pp3072,2811,11.0541,254.295,283.424,,
-round1,official-two-cards,5,yes,pp16384,14856,22.4824,660.785,756.724,,
-round1,official-two-cards,5,yes,pp65536,59331,55.082,1077.14,1162.12,,
-round1,patched-share-128,1,yes,tg conv,,,,,1200,200.598
-round1,patched-share-128,1,yes,tg struct,,,,,7513,602.36
-round1,patched-share-128,1,yes,tg prose,,,,,1200,190.661
-round1,patched-share-128,1,yes,pp3072,2811,4.34119,647.518,748.203,,
-round1,patched-share-128,1,yes,pp16384,14856,14.453,1027.88,1222.51,,
-round1,patched-share-128,1,yes,pp65536,59331,47.1655,1257.93,1358.4,,
-round1,patched-share-128,2,yes,tg conv,,,,,1200,201.738
-round1,patched-share-128,2,yes,tg struct,,,,,7450,620.518
-round1,patched-share-128,2,yes,tg prose,,,,,1200,193.62
-round1,patched-share-128,2,yes,pp3072,2811,4.35155,645.976,746.614,,
-round1,patched-share-128,2,yes,pp16384,14856,14.5473,1021.22,1216.01,,
-round1,patched-share-128,2,yes,pp65536,59331,47.1455,1258.47,1360.18,,
-round1,patched-share-128,3,yes,tg conv,,,,,1200,193.23
-round1,patched-share-128,3,yes,tg struct,,,,,7447,622.17
-round1,patched-share-128,3,yes,tg prose,,,,,1200,195.198
-round1,patched-share-128,3,yes,pp3072,2811,4.35377,645.648,746.415,,
-round1,patched-share-128,3,yes,pp16384,14856,14.4972,1024.75,1220.21,,
-round1,patched-share-128,3,yes,pp65536,59331,47.0229,1261.75,1363.46,,
-round1,patched-share-128,4,yes,tg conv,,,,,1200,187.313
-round1,patched-share-128,4,yes,tg struct,,,,,7808,566.388
-round1,patched-share-128,4,yes,tg prose,,,,,1200,194.894
-round1,patched-share-128,4,yes,pp3072,2811,4.35313,645.742,745.623,,
-round1,patched-share-128,4,yes,pp16384,14856,14.4729,1026.47,1221.91,,
-round1,patched-share-128,4,yes,pp65536,59331,47.0521,1260.96,1362.27,,
-round1,patched-share-128,5,yes,tg conv,,,,,1200,181.711
-round1,patched-share-128,5,yes,tg struct,,,,,7450,613.356
-round1,patched-share-128,5,yes,tg prose,,,,,1200,185.254
-round1,patched-share-128,5,yes,pp3072,2811,4.3398,647.725,749.001,,
-round1,patched-share-128,5,yes,pp16384,14856,14.4983,1024.67,1220.81,,
-round1,patched-share-128,5,yes,pp65536,59331,47.0962,1259.78,1361.55,,
-ablation,patched-no-switches-int8,1,yes,tg conv,,,,,1200,106.683
-ablation,patched-no-switches-int8,1,yes,tg struct,,,,,7450,378.853
-ablation,patched-no-switches-int8,1,yes,tg prose,,,,,1193,119.919
-ablation,patched-no-switches-int8,1,yes,pp3072,2811,11.1183,252.827,281.889,,
-ablation,patched-no-switches-int8,1,yes,pp16384,14856,22.634,656.358,751.898,,
-ablation,patched-only-cold-r1-128-int8,1,yes,tg conv,,,,,1200,104.516
-ablation,patched-only-cold-r1-128-int8,1,yes,tg struct,,,,,7449,375.102
-ablation,patched-only-cold-r1-128-int8,1,yes,tg prose,,,,,1200,117.739
-ablation,patched-only-cold-r1-128-int8,1,yes,pp3072,2811,4.32417,650.068,751.604,,
-ablation,patched-only-cold-r1-128-int8,1,yes,pp16384,14856,14.5498,1021.04,1214.02,,
-ablation,patched-only-host-bf16-int8,1,yes,tg conv,,,,,1200,113.324
-ablation,patched-only-host-bf16-int8,1,yes,tg struct,,,,,7450,477.246
-ablation,patched-only-host-bf16-int8,1,yes,tg prose,,,,,1200,129.488
-ablation,patched-only-host-bf16-int8,1,yes,pp3072,2811,11.1378,252.385,281.381,,
-ablation,patched-only-host-bf16-int8,1,yes,pp16384,14856,22.6758,655.147,750.568,,
-ablation,patched-only-promote-r1-0-int8,1,yes,tg conv,,,,,1200,176.393
-ablation,patched-only-promote-r1-0-int8,1,yes,tg struct,,,,,7596,460.97
-ablation,patched-only-promote-r1-0-int8,1,yes,tg prose,,,,,1200,172.607
-ablation,patched-only-promote-r1-0-int8,1,yes,pp3072,2811,11.0953,253.351,282.427,,
-ablation,patched-only-promote-r1-0-int8,1,yes,pp16384,14856,22.6262,656.585,752.088,,
-ablation,patched-all-three-int8,1,yes,tg conv,,,,,1200,185.228
-ablation,patched-all-three-int8,1,yes,tg struct,,,,,7547,611.034
-ablation,patched-all-three-int8,1,yes,tg prose,,,,,1200,189.036
-ablation,patched-all-three-int8,1,yes,pp3072,2811,4.33276,648.778,750,,
-ablation,patched-all-three-int8,1,yes,pp16384,14856,14.5527,1020.84,1214.52,,
-ablation,patched-all-three-fp8,1,yes,tg conv,,,,,1200,191.366
-ablation,patched-all-three-fp8,1,yes,tg struct,,,,,7447,623.629
-ablation,patched-all-three-fp8,1,yes,tg prose,,,,,1200,192.372
-ablation,patched-all-three-fp8,1,yes,pp3072,2811,4.33085,649.065,750.4,,
-ablation,patched-all-three-fp8,1,yes,pp16384,14856,14.4769,1026.19,1221.71,,
+evening,new-patch,1,yes,tg conv,,,,,1200,191.488
+evening,new-patch,1,yes,tg struct,,,,,7447,619.762
+evening,new-patch,1,yes,tg prose,,,,,1200,189.958
+evening,new-patch,1,yes,pp3072,2811,3.06345,917.592,949.983,,
+evening,new-patch,1,yes,pp16384,14856,4.75265,3125.83,3199.66,,
+evening,new-patch,1,yes,pp65536,59331,11.8307,5014.99,5067.56,,
+evening,new-patch,2,yes,tg conv,,,,,1200,195.992
+evening,new-patch,2,yes,tg struct,,,,,7768,563.564
+evening,new-patch,2,yes,tg prose,,,,,1200,185.701
+evening,new-patch,2,yes,pp3072,2811,3.0821,912.04,944.556,,
+evening,new-patch,2,yes,pp16384,14856,4.75048,3127.26,3201.03,,
+evening,new-patch,2,yes,pp65536,59331,11.8675,4999.43,5052.03,,
+evening,new-patch,3,yes,tg conv,,,,,1200,187.415
+evening,new-patch,3,yes,tg struct,,,,,7450,611.342
+evening,new-patch,3,yes,tg prose,,,,,1200,194.91
+evening,new-patch,3,yes,pp3072,2811,3.08484,911.232,943.605,,
+evening,new-patch,3,yes,pp16384,14856,4.76815,3115.67,3188.67,,
+evening,new-patch,3,yes,pp65536,59331,11.8786,4994.78,5046.44,,
+evening,new-patch,4,yes,tg conv,,,,,1200,196.165
+evening,new-patch,4,yes,tg struct,,,,,7447,619.242
+evening,new-patch,4,yes,tg prose,,,,,1200,189.239
+evening,new-patch,4,yes,pp3072,2811,3.05957,918.755,951.591,,
+evening,new-patch,4,yes,pp16384,14856,4.74895,3128.27,3201.72,,
+evening,new-patch,4,yes,pp65536,59331,11.8185,5020.16,5072.76,,
+evening,new-patch,5,yes,tg conv,,,,,1200,194.049
+evening,new-patch,5,yes,tg struct,,,,,7445,622.648
+evening,new-patch,5,yes,tg prose,,,,,1200,190.567
+evening,new-patch,5,yes,pp3072,2811,3.07849,913.11,945.51,,
+evening,new-patch,5,yes,pp16384,14856,4.75604,3123.6,3197.59,,
+evening,new-patch,5,yes,pp65536,59331,11.8297,5015.41,5067.99,,
+evening,first-patch,1,yes,tg conv,,,,,1200,196.37
+evening,first-patch,1,yes,tg struct,,,,,7452,614.699
+evening,first-patch,1,yes,tg prose,,,,,1200,196.207
+evening,first-patch,1,yes,pp3072,2811,4.36416,644.111,735.671,,
+evening,first-patch,1,yes,pp16384,14856,14.4634,1027.14,1215.91,,
+evening,first-patch,1,yes,pp65536,59331,46.1831,1284.69,1389.52,,
+evening,first-patch,2,yes,tg conv,,,,,1200,191.141
+evening,first-patch,2,yes,tg struct,,,,,7447,617.875
+evening,first-patch,2,yes,tg prose,,,,,1200,192.787
+evening,first-patch,2,yes,pp3072,2811,4.3622,644.4,736.057,,
+evening,first-patch,2,yes,pp16384,14856,14.4666,1026.92,1215.61,,
+evening,first-patch,2,yes,pp65536,59331,46.2026,1284.15,1388.9,,
+evening,first-patch,3,yes,tg conv,,,,,1200,189.633
+evening,first-patch,3,yes,tg struct,,,,,7450,617.09
+evening,first-patch,3,yes,tg prose,,,,,1058,193.246
+evening,first-patch,3,yes,pp3072,2811,4.37007,643.239,737.021,,
+evening,first-patch,3,yes,pp16384,14856,14.4806,1025.93,1215.21,,
+evening,first-patch,3,yes,pp65536,59331,46.278,1282.06,1386.92,,
+evening,first-patch,4,yes,tg conv,,,,,1200,193.558
+evening,first-patch,4,yes,tg struct,,,,,7438,624.213
+evening,first-patch,4,yes,tg prose,,,,,1200,191.104
+evening,first-patch,4,yes,pp3072,2811,4.37618,642.34,733.943,,
+evening,first-patch,4,yes,pp16384,14856,14.496,1024.84,1213.92,,
+evening,first-patch,4,yes,pp65536,59331,46.1821,1284.72,1387.57,,
+evening,first-patch,5,yes,tg conv,,,,,1200,196.925
+evening,first-patch,5,yes,tg struct,,,,,7447,618.722
+evening,first-patch,5,yes,tg prose,,,,,1200,192.126
+evening,first-patch,5,yes,pp3072,2811,4.36682,643.718,735.671,,
+evening,first-patch,5,yes,pp16384,14856,14.4986,1024.65,1213.82,,
+evening,first-patch,5,yes,pp65536,59331,46.3024,1281.38,1386.4,,
+evening,official-one-card,1,no,tg conv,,,,,1200,110.436
+evening,official-one-card,1,no,tg struct,,,,,7442,422.474
+evening,official-one-card,1,no,tg prose,,,,,1200,121.012
+evening,official-one-card,1,no,pp3072,2811,3.49047,805.336,885.076,,
+evening,official-one-card,1,no,pp16384,14856,3.97381,3738.48,4458.58,,
+evening,official-one-card,1,no,pp65536,59331,11.4173,5196.58,5513.52,,
+evening,official-one-card,1,yes,tg conv,,,,,1200,109.767
+evening,official-one-card,1,yes,tg struct,,,,,7450,419.036
+evening,official-one-card,1,yes,tg prose,,,,,1200,117.518
+evening,official-one-card,1,yes,pp3072,2811,3.48796,805.916,885.633,,
+evening,official-one-card,1,yes,pp16384,14856,3.97327,3738.99,4458.58,,
+evening,official-one-card,1,yes,pp65536,59331,11.434,5188.98,5503.8,,
+evening,official-one-card,2,yes,tg conv,,,,,1200,112.119
+evening,official-one-card,2,yes,tg struct,,,,,7450,419.229
+evening,official-one-card,2,yes,tg prose,,,,,1169,119.426
+evening,official-one-card,2,yes,pp3072,2811,3.47976,807.815,887.871,,
+evening,official-one-card,2,yes,pp16384,14856,3.96501,3746.78,4469.31,,
+evening,official-one-card,2,yes,pp65536,59331,11.409,5200.37,5516.08,,
+evening,official-one-card,3,yes,tg conv,,,,,1200,111.618
+evening,official-one-card,3,yes,tg struct,,,,,7447,414.854
+evening,official-one-card,3,yes,tg prose,,,,,1200,115.08
+evening,official-one-card,3,yes,pp3072,2811,3.48877,805.727,885.354,,
+evening,official-one-card,3,yes,pp16384,14856,3.97552,3736.87,4455.91,,
+evening,official-one-card,3,yes,pp65536,59331,11.4564,5178.87,5493.1,,
+evening,official-one-card,4,yes,tg conv,,,,,1200,109.501
+evening,official-one-card,4,yes,tg struct,,,,,7451,419.345
+evening,official-one-card,4,yes,tg prose,,,,,1200,119.277
+evening,official-one-card,4,yes,pp3072,2811,3.47996,807.769,887.871,,
+evening,official-one-card,4,yes,pp16384,14856,3.96569,3746.13,4467.97,,
+evening,official-one-card,4,yes,pp65536,59331,11.3985,5205.14,5521.73,,
+evening,official-one-card,5,yes,tg conv,,,,,1200,109.356
+evening,official-one-card,5,yes,tg struct,,,,,7449,421.05
+evening,official-one-card,5,yes,tg prose,,,,,1072,116.299
+evening,official-one-card,5,yes,pp3072,2811,3.4952,804.245,883.684,,
+evening,official-one-card,5,yes,pp16384,14856,3.96586,3745.97,4467.97,,
+evening,official-one-card,5,yes,pp65536,59331,11.406,5201.74,5517.62,,
+afternoon,official-one-card,1,yes,tg conv,,,,,1200,112.22
+afternoon,official-one-card,1,yes,tg struct,,,,,7789,371.396
+afternoon,official-one-card,1,yes,tg prose,,,,,1200,118.914
+afternoon,official-one-card,1,yes,pp3072,2811,3.50902,801.079,882.021,,
+afternoon,official-one-card,1,yes,pp16384,14856,3.96647,3745.39,4465.28,,
+afternoon,official-one-card,1,yes,pp65536,59331,11.6868,5076.74,5379.54,,
+afternoon,official-one-card,2,yes,tg conv,,,,,1200,111.463
+afternoon,official-one-card,2,yes,tg struct,,,,,7450,418.166
+afternoon,official-one-card,2,yes,tg prose,,,,,1200,117.297
+afternoon,official-one-card,2,yes,pp3072,2811,3.46322,811.672,892.664,,
+afternoon,official-one-card,2,yes,pp16384,14856,3.97018,3741.9,4462.6,,
+afternoon,official-one-card,2,yes,pp65536,59331,11.4102,5199.81,5516.08,,
+afternoon,official-one-card,3,yes,tg conv,,,,,1200,108.472
+afternoon,official-one-card,3,yes,tg struct,,,,,7636,381.333
+afternoon,official-one-card,3,yes,tg prose,,,,,1200,118.727
+afternoon,official-one-card,3,yes,pp3072,2811,3.46221,811.91,892.948,,
+afternoon,official-one-card,3,yes,pp16384,14856,3.96774,3744.2,4465.28,,
+afternoon,official-one-card,3,yes,pp65536,59331,11.4348,5188.64,5503.8,,
+afternoon,official-one-card,4,yes,tg conv,,,,,1200,109.596
+afternoon,official-one-card,4,yes,tg struct,,,,,7462,414.275
+afternoon,official-one-card,4,yes,tg prose,,,,,1200,118.841
+afternoon,official-one-card,4,yes,pp3072,2811,3.46061,812.286,893.516,,
+afternoon,official-one-card,4,yes,pp16384,14856,3.96968,3742.37,4463.94,,
+afternoon,official-one-card,4,yes,pp65536,59331,11.4122,5198.9,5515.57,,
+afternoon,official-one-card,5,yes,tg conv,,,,,1200,110.745
+afternoon,official-one-card,5,yes,tg struct,,,,,7452,416.076
+afternoon,official-one-card,5,yes,tg prose,,,,,1177,120.975
+afternoon,official-one-card,5,yes,pp3072,2811,3.45538,813.515,894.938,,
+afternoon,official-one-card,5,yes,pp16384,14856,3.96475,3747.03,4469.31,,
+afternoon,official-one-card,5,yes,pp65536,59331,11.4087,5200.51,5516.6,,
+afternoon,official-two-cards-same-settings,1,no,tg conv,,,,,1200,106.181
+afternoon,official-two-cards-same-settings,1,no,tg struct,,,,,7450,373.086
+afternoon,official-two-cards-same-settings,1,no,tg prose,,,,,1200,118.744
+afternoon,official-two-cards-same-settings,1,no,pp3072,2811,11.2044,250.883,280.092,,
+afternoon,official-two-cards-same-settings,1,no,pp16384,14856,22.649,655.923,752.164,,
+afternoon,official-two-cards-same-settings,1,no,pp65536,59331,55.1614,1075.59,1160.96,,
+afternoon,official-two-cards-same-settings,1,yes,tg conv,,,,,1200,101.162
+afternoon,official-two-cards-same-settings,1,yes,tg struct,,,,,7730,349.622
+afternoon,official-two-cards-same-settings,1,yes,tg prose,,,,,1166,119.816
+afternoon,official-two-cards-same-settings,1,yes,pp3072,2811,11.2854,249.083,278.124,,
+afternoon,official-two-cards-same-settings,1,yes,pp16384,14856,22.7892,651.889,747.886,,
+afternoon,official-two-cards-same-settings,1,yes,pp65536,59331,55.3808,1071.33,1156.98,,
+afternoon,official-two-cards-same-settings,2,yes,tg conv,,,,,1200,101.385
+afternoon,official-two-cards-same-settings,2,yes,tg struct,,,,,7730,349.832
+afternoon,official-two-cards-same-settings,2,yes,tg prose,,,,,1200,121.978
+afternoon,official-two-cards-same-settings,2,yes,pp3072,2811,11.2547,249.763,278.841,,
+afternoon,official-two-cards-same-settings,2,yes,pp16384,14856,22.7216,653.826,749.962,,
+afternoon,official-two-cards-same-settings,2,yes,pp65536,59331,55.3251,1072.41,1157.84,,
+afternoon,official-two-cards-int8,1,yes,tg conv,,,,,1200,106.495
+afternoon,official-two-cards-int8,1,yes,tg struct,,,,,7528,370.889
+afternoon,official-two-cards-int8,1,yes,tg prose,,,,,1162,118.238
+afternoon,official-two-cards-int8,1,yes,pp3072,2811,11.0884,253.509,282.655,,
+afternoon,official-two-cards-int8,1,yes,pp16384,14856,22.5361,659.208,755.569,,
+afternoon,official-two-cards-int8,1,yes,pp65536,59331,55.0561,1077.65,1163.4,,
+afternoon,official-two-cards-int8,2,yes,tg conv,,,,,1200,105.205
+afternoon,official-two-cards-int8,2,yes,tg struct,,,,,7450,378.317
+afternoon,official-two-cards-int8,2,yes,tg prose,,,,,1015,115.872
+afternoon,official-two-cards-int8,2,yes,pp3072,2811,11.0826,253.642,283.053,,
+afternoon,official-two-cards-int8,2,yes,pp16384,14856,22.5313,659.349,755.415,,
+afternoon,official-two-cards-int8,2,yes,pp65536,59331,55.0212,1078.33,1163.97,,
+afternoon,official-two-cards-int8,3,yes,tg conv,,,,,1200,106.555
+afternoon,official-two-cards-int8,3,yes,tg struct,,,,,7610,359.22
+afternoon,official-two-cards-int8,3,yes,tg prose,,,,,1200,118.69
+afternoon,official-two-cards-int8,3,yes,pp3072,2811,11.1049,253.131,282.201,,
+afternoon,official-two-cards-int8,3,yes,pp16384,14856,22.551,658.773,754.801,,
+afternoon,official-two-cards-int8,3,yes,pp65536,59331,55.0565,1077.64,1163.26,,
+afternoon,official-two-cards-int8,4,yes,tg conv,,,,,1200,104.712
+afternoon,official-two-cards-int8,4,yes,tg struct,,,,,7449,375.31
+afternoon,official-two-cards-int8,4,yes,tg prose,,,,,1124,116.023
+afternoon,official-two-cards-int8,4,yes,pp3072,2811,11.0973,253.305,282.427,,
+afternoon,official-two-cards-int8,4,yes,pp16384,14856,22.548,658.86,754.993,,
+afternoon,official-two-cards-int8,4,yes,pp65536,59331,55.0948,1076.89,1162.49,,
+afternoon,official-two-cards-int8,5,yes,tg conv,,,,,1200,104.47
+afternoon,official-two-cards-int8,5,yes,tg struct,,,,,7447,376.995
+afternoon,official-two-cards-int8,5,yes,tg prose,,,,,1200,117.47
+afternoon,official-two-cards-int8,5,yes,pp3072,2811,11.1982,251.023,279.924,,
+afternoon,official-two-cards-int8,5,yes,pp16384,14856,22.6949,654.597,750.53,,
+afternoon,official-two-cards-int8,5,yes,pp65536,59331,55.3411,1072.1,1157.86,,
+afternoon,first-patch,1,yes,tg conv,,,,,1200,200.103
+afternoon,first-patch,1,yes,tg struct,,,,,7450,621.807
+afternoon,first-patch,1,yes,tg prose,,,,,1200,192.898
+afternoon,first-patch,1,yes,pp3072,2811,4.36934,643.347,734.902,,
+afternoon,first-patch,1,yes,pp16384,14856,14.4479,1028.25,1218,,
+afternoon,first-patch,1,yes,pp65536,59331,46.1492,1285.63,1390.59,,
+afternoon,first-patch,2,yes,tg conv,,,,,1200,198.111
+afternoon,first-patch,2,yes,tg struct,,,,,7447,617.844
+afternoon,first-patch,2,yes,tg prose,,,,,1129,190.829
+afternoon,first-patch,2,yes,pp3072,2811,4.34146,647.479,740.907,,
+afternoon,first-patch,2,yes,pp16384,14856,14.4788,1026.05,1215.81,,
+afternoon,first-patch,2,yes,pp65536,59331,46.2543,1282.71,1387.86,,
+afternoon,first-patch,3,yes,tg conv,,,,,1200,189.078
+afternoon,first-patch,3,yes,tg struct,,,,,7450,617.136
+afternoon,first-patch,3,yes,tg prose,,,,,1200,193.792
+afternoon,first-patch,3,yes,pp3072,2811,4.3377,648.039,741.297,,
+afternoon,first-patch,3,yes,pp16384,14856,14.4706,1026.63,1216.51,,
+afternoon,first-patch,3,yes,pp65536,59331,46.2306,1283.37,1388.61,,
+afternoon,first-patch,4,yes,tg conv,,,,,1200,192.883
+afternoon,first-patch,4,yes,tg struct,,,,,7445,619.019
+afternoon,first-patch,4,yes,tg prose,,,,,1200,193.48
+afternoon,first-patch,4,yes,pp3072,2811,4.33984,647.719,740.126,,
+afternoon,first-patch,4,yes,pp16384,14856,14.4217,1030.12,1219.7,,
+afternoon,first-patch,4,yes,pp65536,59331,46.1401,1285.89,1390.66,,
+afternoon,first-patch,5,yes,tg conv,,,,,1200,189.94
+afternoon,first-patch,5,yes,tg struct,,,,,7447,617.967
+afternoon,first-patch,5,yes,tg prose,,,,,1126,192.062
+afternoon,first-patch,5,yes,pp3072,2811,4.33763,648.05,741.297,,
+afternoon,first-patch,5,yes,pp16384,14856,14.46,1027.39,1217.31,,
+afternoon,first-patch,5,yes,pp65536,59331,46.2244,1283.54,1388.7,,
+afternoon,older-development-build-first-patch,1,yes,tg conv,,,,,1200,189.894
+afternoon,older-development-build-first-patch,1,yes,tg struct,,,,,7447,621.905
+afternoon,older-development-build-first-patch,1,yes,tg prose,,,,,1200,192.36
+afternoon,older-development-build-first-patch,1,yes,pp3072,2811,4.35472,645.506,737.989,,
+afternoon,older-development-build-first-patch,1,yes,pp16384,14856,14.4589,1027.46,1217.41,,
+afternoon,older-development-build-first-patch,1,yes,pp65536,59331,46.2346,1283.26,1388.67,,
+afternoon,older-development-build-first-patch,2,yes,tg conv,,,,,1200,197.041
+afternoon,older-development-build-first-patch,2,yes,tg struct,,,,,7447,617.731
+afternoon,older-development-build-first-patch,2,yes,tg prose,,,,,1200,192.08
+afternoon,older-development-build-first-patch,2,yes,pp3072,2811,4.33788,648.013,740.907,,
+afternoon,older-development-build-first-patch,2,yes,pp16384,14856,14.449,1028.17,1217.8,,
+afternoon,older-development-build-first-patch,2,yes,pp65536,59331,46.1887,1284.54,1389.55,,
+afternoon,older-development-build-first-patch,3,yes,tg conv,,,,,1200,190.694
+afternoon,older-development-build-first-patch,3,yes,tg struct,,,,,7545,595.581
+afternoon,older-development-build-first-patch,3,yes,tg prose,,,,,1200,195.344
+afternoon,older-development-build-first-patch,3,yes,pp3072,2811,4.34455,647.017,739.737,,
+afternoon,older-development-build-first-patch,3,yes,pp16384,14856,14.4594,1027.43,1217.01,,
+afternoon,older-development-build-first-patch,3,yes,pp65536,59331,46.1941,1284.39,1389.42,,
+afternoon,older-development-build-first-patch,4,yes,tg conv,,,,,1200,191.932
+afternoon,older-development-build-first-patch,4,yes,tg struct,,,,,7447,619.448
+afternoon,older-development-build-first-patch,4,yes,tg prose,,,,,1200,190.982
+afternoon,older-development-build-first-patch,4,yes,pp3072,2811,4.34782,646.53,739.542,,
+afternoon,older-development-build-first-patch,4,yes,pp16384,14856,14.4768,1026.19,1216.11,,
+afternoon,older-development-build-first-patch,4,yes,pp65536,59331,46.2606,1282.54,1387.89,,
+afternoon,older-development-build-first-patch,5,yes,tg conv,,,,,1200,190.737
+afternoon,older-development-build-first-patch,5,yes,tg struct,,,,,7450,619.213
+afternoon,older-development-build-first-patch,5,yes,tg prose,,,,,1200,193.99
+afternoon,older-development-build-first-patch,5,yes,pp3072,2811,4.33554,648.363,741.689,,
+afternoon,older-development-build-first-patch,5,yes,pp16384,14856,14.4487,1028.19,1218.4,,
+afternoon,older-development-build-first-patch,5,yes,pp65536,59331,46.2325,1283.32,1388.44,,

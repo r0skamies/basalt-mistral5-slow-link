@@ -1,0 +1,666 @@
+{
+ "how": "conversations grown by reads of every kind, two in turn, seven reads of 40K tokens stopped after 0.05 to 5.5 s, up to about 112K tokens, sizes just below and above each limit; the reply has to give codes hidden in the text",
+ "setups": {
+  "new-patch": {
+   "right": 46,
+   "of": 46,
+   "lowest_free_ram_mib": 6240,
+   "sum_of_first_token_s": 209,
+   "cases": [
+    {
+     "case": "A +16000",
+     "new_tokens": 15992,
+     "all_tokens": 15992,
+     "first_token_s": 4.412,
+     "right": true
+    },
+    {
+     "case": "A +300",
+     "new_tokens": 293,
+     "all_tokens": 16284,
+     "first_token_s": 0.628,
+     "right": true
+    },
+    {
+     "case": "A +6000",
+     "new_tokens": 6003,
+     "all_tokens": 22286,
+     "first_token_s": 3.668,
+     "right": true
+    },
+    {
+     "case": "A +0",
+     "new_tokens": 57,
+     "all_tokens": 22342,
+     "first_token_s": 0.155,
+     "right": true
+    },
+    {
+     "case": "A +3000",
+     "new_tokens": 3012,
+     "all_tokens": 25353,
+     "first_token_s": 3.054,
+     "right": true
+    },
+    {
+     "case": "A +1000",
+     "new_tokens": 1011,
+     "all_tokens": 26363,
+     "first_token_s": 1.623,
+     "right": true
+    },
+    {
+     "case": "A +9000",
+     "new_tokens": 9013,
+     "all_tokens": 35375,
+     "first_token_s": 3.962,
+     "right": true
+    },
+    {
+     "case": "A +0",
+     "new_tokens": 58,
+     "all_tokens": 35432,
+     "first_token_s": 0.211,
+     "right": true
+    },
+    {
+     "case": "B +24000",
+     "new_tokens": 23991,
+     "all_tokens": 23991,
+     "first_token_s": 5.195,
+     "right": true
+    },
+    {
+     "case": "B +6000",
+     "new_tokens": 5995,
+     "all_tokens": 29985,
+     "first_token_s": 3.7,
+     "right": true
+    },
+    {
+     "case": "B +200",
+     "new_tokens": 204,
+     "all_tokens": 30188,
+     "first_token_s": 0.473,
+     "right": true
+    },
+    {
+     "case": "A again",
+     "new_tokens": 68,
+     "all_tokens": 35499,
+     "first_token_s": 0.444,
+     "right": true
+    },
+    {
+     "case": "B again +5200",
+     "new_tokens": 5215,
+     "all_tokens": 35402,
+     "first_token_s": 3.916,
+     "right": true
+    },
+    {
+     "case": "A again +7000",
+     "new_tokens": 7034,
+     "all_tokens": 42532,
+     "first_token_s": 4.003,
+     "right": true
+    },
+    {
+     "case": "B all",
+     "new_tokens": 64,
+     "all_tokens": 35465,
+     "first_token_s": 0.486,
+     "right": true
+    },
+    {
+     "case": "stopped a 40K read after 0.05 s, then A",
+     "new_tokens": 42642,
+     "all_tokens": 42642,
+     "first_token_s": 8.243,
+     "right": true
+    },
+    {
+     "case": "then a new 8K text",
+     "new_tokens": 7992,
+     "all_tokens": 7992,
+     "first_token_s": 3.912,
+     "right": true
+    },
+    {
+     "case": "stopped a 40K read after 0.3 s, then A",
+     "new_tokens": 42752,
+     "all_tokens": 42752,
+     "first_token_s": 9.457,
+     "right": true
+    },
+    {
+     "case": "then a new 8K text",
+     "new_tokens": 7992,
+     "all_tokens": 7992,
+     "first_token_s": 3.902,
+     "right": true
+    },
+    {
+     "case": "stopped a 40K read after 0.8 s, then A",
+     "new_tokens": 42862,
+     "all_tokens": 42862,
+     "first_token_s": 9.535,
+     "right": true
+    },
+    {
+     "case": "then a new 8K text",
+     "new_tokens": 7993,
+     "all_tokens": 7993,
+     "first_token_s": 3.907,
+     "right": true
+    },
+    {
+     "case": "stopped a 40K read after 1.5 s, then A",
+     "new_tokens": 42973,
+     "all_tokens": 42973,
+     "first_token_s": 9.642,
+     "right": true
+    },
+    {
+     "case": "then a new 8K text",
+     "new_tokens": 7992,
+     "all_tokens": 7992,
+     "first_token_s": 3.896,
+     "right": true
+    },
+    {
+     "case": "stopped a 40K read after 2.5 s, then A",
+     "new_tokens": 43080,
+     "all_tokens": 43080,
+     "first_token_s": 9.612,
+     "right": true
+    },
+    {
+     "case": "then a new 8K text",
+     "new_tokens": 7992,
+     "all_tokens": 7992,
+     "first_token_s": 3.901,
+     "right": true
+    },
+    {
+     "case": "stopped a 40K read after 4 s, then A",
+     "new_tokens": 43191,
+     "all_tokens": 43191,
+     "first_token_s": 9.665,
+     "right": true
+    },
+    {
+     "case": "then a new 8K text",
+     "new_tokens": 7992,
+     "all_tokens": 7992,
+     "first_token_s": 3.893,
+     "right": true
+    },
+    {
+     "case": "stopped a 40K read after 5.5 s, then A",
+     "new_tokens": 43300,
+     "all_tokens": 43300,
+     "first_token_s": 9.482,
+     "right": true
+    },
+    {
+     "case": "then a new 8K text",
+     "new_tokens": 7992,
+     "all_tokens": 7992,
+     "first_token_s": 3.902,
+     "right": true
+    },
+    {
+     "case": "A all",
+     "new_tokens": 43392,
+     "all_tokens": 43392,
+     "first_token_s": 9.007,
+     "right": true
+    },
+    {
+     "case": "C +60000",
+     "new_tokens": 59992,
+     "all_tokens": 59992,
+     "first_token_s": 11.629,
+     "right": true
+    },
+    {
+     "case": "C +50000",
+     "new_tokens": 49994,
+     "all_tokens": 109985,
+     "first_token_s": 10.698,
+     "right": true
+    },
+    {
+     "case": "C +2000",
+     "new_tokens": 2004,
+     "all_tokens": 111988,
+     "first_token_s": 2.936,
+     "right": true
+    },
+    {
+     "case": "C all",
+     "new_tokens": 60,
+     "all_tokens": 112047,
+     "first_token_s": 0.162,
+     "right": true
+    },
+    {
+     "case": "new text 2250",
+     "new_tokens": 2241,
+     "all_tokens": 2241,
+     "first_token_s": 3.286,
+     "right": true
+    },
+    {
+     "case": "new text 2290",
+     "new_tokens": 2281,
+     "all_tokens": 2281,
+     "first_token_s": 2.779,
+     "right": true
+    },
+    {
+     "case": "new text 2304",
+     "new_tokens": 2295,
+     "all_tokens": 2295,
+     "first_token_s": 2.754,
+     "right": true
+    },
+    {
+     "case": "new text 2310",
+     "new_tokens": 2302,
+     "all_tokens": 2302,
+     "first_token_s": 2.765,
+     "right": true
+    },
+    {
+     "case": "new text 2350",
+     "new_tokens": 2341,
+     "all_tokens": 2341,
+     "first_token_s": 2.987,
+     "right": true
+    },
+    {
+     "case": "new text 4900",
+     "new_tokens": 4892,
+     "all_tokens": 4892,
+     "first_token_s": 3.701,
+     "right": true
+    },
+    {
+     "case": "new text 4990",
+     "new_tokens": 4981,
+     "all_tokens": 4981,
+     "first_token_s": 3.675,
+     "right": true
+    },
+    {
+     "case": "new text 5010",
+     "new_tokens": 5002,
+     "all_tokens": 5002,
+     "first_token_s": 3.638,
+     "right": true
+    },
+    {
+     "case": "new text 5100",
+     "new_tokens": 5091,
+     "all_tokens": 5091,
+     "first_token_s": 3.628,
+     "right": true
+    },
+    {
+     "case": "new text 8190",
+     "new_tokens": 8182,
+     "all_tokens": 8182,
+     "first_token_s": 3.79,
+     "right": true
+    },
+    {
+     "case": "new text 8260",
+     "new_tokens": 8251,
+     "all_tokens": 8251,
+     "first_token_s": 4.094,
+     "right": true
+    },
+    {
+     "case": "A last",
+     "new_tokens": 43886,
+     "all_tokens": 43886,
+     "first_token_s": 8.449,
+     "right": true
+    }
+   ]
+  },
+  "first-patch": {
+   "right": 46,
+   "of": 46,
+   "lowest_free_ram_mib": 6101,
+   "sum_of_first_token_s": 660,
+   "cases": [
+    {
+     "case": "A +16000",
+     "new_tokens": 15992,
+     "all_tokens": 15992,
+     "first_token_s": 15.47,
+     "right": true
+    },
+    {
+     "case": "A +300",
+     "new_tokens": 294,
+     "all_tokens": 16285,
+     "first_token_s": 0.699,
+     "right": true
+    },
+    {
+     "case": "A +6000",
+     "new_tokens": 6005,
+     "all_tokens": 22289,
+     "first_token_s": 7.156,
+     "right": true
+    },
+    {
+     "case": "A +0",
+     "new_tokens": 60,
+     "all_tokens": 22348,
+     "first_token_s": 0.134,
+     "right": true
+    },
+    {
+     "case": "A +3000",
+     "new_tokens": 3015,
+     "all_tokens": 25362,
+     "first_token_s": 4.569,
+     "right": true
+    },
+    {
+     "case": "A +1000",
+     "new_tokens": 1014,
+     "all_tokens": 26375,
+     "first_token_s": 3.044,
+     "right": true
+    },
+    {
+     "case": "A +9000",
+     "new_tokens": 9016,
+     "all_tokens": 35390,
+     "first_token_s": 9.726,
+     "right": true
+    },
+    {
+     "case": "A +0",
+     "new_tokens": 61,
+     "all_tokens": 35450,
+     "first_token_s": 0.145,
+     "right": true
+    },
+    {
+     "case": "B +24000",
+     "new_tokens": 23991,
+     "all_tokens": 23991,
+     "first_token_s": 21.39,
+     "right": true
+    },
+    {
+     "case": "B +6000",
+     "new_tokens": 5995,
+     "all_tokens": 29985,
+     "first_token_s": 7.146,
+     "right": true
+    },
+    {
+     "case": "B +200",
+     "new_tokens": 204,
+     "all_tokens": 30188,
+     "first_token_s": 0.494,
+     "right": true
+    },
+    {
+     "case": "A again",
+     "new_tokens": 71,
+     "all_tokens": 35520,
+     "first_token_s": 0.448,
+     "right": true
+    },
+    {
+     "case": "B again +5200",
+     "new_tokens": 5215,
+     "all_tokens": 35402,
+     "first_token_s": 6.806,
+     "right": true
+    },
+    {
+     "case": "A again +7000",
+     "new_tokens": 7040,
+     "all_tokens": 42559,
+     "first_token_s": 8.269,
+     "right": true
+    },
+    {
+     "case": "B all",
+     "new_tokens": 64,
+     "all_tokens": 35465,
+     "first_token_s": 0.483,
+     "right": true
+    },
+    {
+     "case": "stopped a 40K read after 0.05 s, then A",
+     "new_tokens": 42672,
+     "all_tokens": 42672,
+     "first_token_s": 34.49,
+     "right": true
+    },
+    {
+     "case": "then a new 8K text",
+     "new_tokens": 7992,
+     "all_tokens": 7992,
+     "first_token_s": 9.042,
+     "right": true
+    },
+    {
+     "case": "stopped a 40K read after 0.3 s, then A",
+     "new_tokens": 42785,
+     "all_tokens": 42785,
+     "first_token_s": 39.56,
+     "right": true
+    },
+    {
+     "case": "then a new 8K text",
+     "new_tokens": 7992,
+     "all_tokens": 7992,
+     "first_token_s": 9.023,
+     "right": true
+    },
+    {
+     "case": "stopped a 40K read after 0.8 s, then A",
+     "new_tokens": 42898,
+     "all_tokens": 42898,
+     "first_token_s": 40.018,
+     "right": true
+    },
+    {
+     "case": "then a new 8K text",
+     "new_tokens": 7993,
+     "all_tokens": 7993,
+     "first_token_s": 9.013,
+     "right": true
+    },
+    {
+     "case": "stopped a 40K read after 1.5 s, then A",
+     "new_tokens": 43012,
+     "all_tokens": 43012,
+     "first_token_s": 41.132,
+     "right": true
+    },
+    {
+     "case": "then a new 8K text",
+     "new_tokens": 7992,
+     "all_tokens": 7992,
+     "first_token_s": 9.011,
+     "right": true
+    },
+    {
+     "case": "stopped a 40K read after 2.5 s, then A",
+     "new_tokens": 43122,
+     "all_tokens": 43122,
+     "first_token_s": 41.348,
+     "right": true
+    },
+    {
+     "case": "then a new 8K text",
+     "new_tokens": 7992,
+     "all_tokens": 7992,
+     "first_token_s": 9.027,
+     "right": true
+    },
+    {
+     "case": "stopped a 40K read after 4 s, then A",
+     "new_tokens": 43236,
+     "all_tokens": 43236,
+     "first_token_s": 41.661,
+     "right": true
+    },
+    {
+     "case": "then a new 8K text",
+     "new_tokens": 7992,
+     "all_tokens": 7992,
+     "first_token_s": 9.009,
+     "right": true
+    },
+    {
+     "case": "stopped a 40K read after 5.5 s, then A",
+     "new_tokens": 43348,
+     "all_tokens": 43348,
+     "first_token_s": 42.262,
+     "right": true
+    },
+    {
+     "case": "then a new 8K text",
+     "new_tokens": 7992,
+     "all_tokens": 7992,
+     "first_token_s": 9.012,
+     "right": true
+    },
+    {
+     "case": "A all",
+     "new_tokens": 43443,
+     "all_tokens": 43443,
+     "first_token_s": 40.494,
+     "right": true
+    },
+    {
+     "case": "C +60000",
+     "new_tokens": 59992,
+     "all_tokens": 59992,
+     "first_token_s": 46.719,
+     "right": true
+    },
+    {
+     "case": "C +50000",
+     "new_tokens": 49994,
+     "all_tokens": 109985,
+     "first_token_s": 40.22,
+     "right": true
+    },
+    {
+     "case": "C +2000",
+     "new_tokens": 2004,
+     "all_tokens": 111988,
+     "first_token_s": 3.957,
+     "right": true
+    },
+    {
+     "case": "C all",
+     "new_tokens": 60,
+     "all_tokens": 112047,
+     "first_token_s": 0.154,
+     "right": true
+    },
+    {
+     "case": "new text 2250",
+     "new_tokens": 2241,
+     "all_tokens": 2241,
+     "first_token_s": 4.635,
+     "right": true
+    },
+    {
+     "case": "new text 2290",
+     "new_tokens": 2281,
+     "all_tokens": 2281,
+     "first_token_s": 4.022,
+     "right": true
+    },
+    {
+     "case": "new text 2304",
+     "new_tokens": 2295,
+     "all_tokens": 2295,
+     "first_token_s": 3.996,
+     "right": true
+    },
+    {
+     "case": "new text 2310",
+     "new_tokens": 2302,
+     "all_tokens": 2302,
+     "first_token_s": 4.001,
+     "right": true
+    },
+    {
+     "case": "new text 2350",
+     "new_tokens": 2341,
+     "all_tokens": 2341,
+     "first_token_s": 4.037,
+     "right": true
+    },
+    {
+     "case": "new text 4900",
+     "new_tokens": 4892,
+     "all_tokens": 4892,
+     "first_token_s": 6.219,
+     "right": true
+    },
+    {
+     "case": "new text 4990",
+     "new_tokens": 4981,
+     "all_tokens": 4981,
+     "first_token_s": 6.256,
+     "right": true
+    },
+    {
+     "case": "new text 5010",
+     "new_tokens": 5002,
+     "all_tokens": 5002,
+     "first_token_s": 6.273,
+     "right": true
+    },
+    {
+     "case": "new text 5100",
+     "new_tokens": 5091,
+     "all_tokens": 5091,
+     "first_token_s": 6.335,
+     "right": true
+    },
+    {
+     "case": "new text 8190",
+     "new_tokens": 8182,
+     "all_tokens": 8182,
+     "first_token_s": 9.007,
+     "right": true
+    },
+    {
+     "case": "new text 8260",
+     "new_tokens": 8251,
+     "all_tokens": 8251,
+     "first_token_s": 9.082,
+     "right": true
+    },
+    {
+     "case": "A last",
+     "new_tokens": 43951,
+     "all_tokens": 43951,
+     "first_token_s": 35.288,
+     "right": true
+    }
+   ]
+  }
+ },
+ "new_patch_program": "the exact final program"
+}

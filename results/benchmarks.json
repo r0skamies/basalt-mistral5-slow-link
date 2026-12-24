@@ -1,5 +1,5 @@
 {
- "setup": "patched, share 112, context 147456",
+ "setup": "new patch on v0.11.0, all switches on, context 147456",
  "effort": "high",
  "max_output_tokens": 131072,
  "sampling": "defaults stored in the model file",
@@ -10,22 +10,29 @@
  "gpqa_diamond": {
   "source": "https://github.com/idavidrein/gpqa, commit 56686c06f5e19865c153de0fdb11be3890014df7",
   "questions": 198,
-  "right": 182,
-  "score_pct": 91.9,
+  "right": 181,
+  "score_pct": 91.4,
   "ci95_pct": [
-   87.3,
-   95.0
+   86.7,
+   94.6
   ],
   "cut_off": 0,
   "no_answer": 0,
   "technical_repeats": 0,
-  "answering_hours": 2.02,
+  "answering_hours": 2.11,
   "output_tokens": {
-   "mean": 6362,
-   "median": 2518,
-   "longest": 98452
+   "mean": 6712,
+   "median": 2326,
+   "longest": 98445
   },
-  "published_score_pct": 90.9
+  "published_score_pct": 90.9,
+  "median_writing_tok_s": 181.3,
+  "older_build_same_test": {
+   "build": "first patch on a development build after v0.10.0",
+   "right": 182,
+   "score_pct": 91.9,
+   "answering_hours": 2.02
+  }
  },
  "livecodebench_v6": {
   "source": "livecodebench/code_generation_lite, revision 0fe84c3912ea0c4d4a78037083943e8f0c4dd505, test6.jsonl",
@@ -36,20 +43,20 @@
    "hard": 80
   },
   "questions": 175,
-  "right": 163,
-  "score_pct": 93.1,
+  "right": 162,
+  "score_pct": 92.6,
   "ci95_pct": [
-   88.4,
-   96.0
+   87.7,
+   95.6
   ],
   "cut_off": 0,
   "no_answer": 0,
   "technical_repeats": 0,
-  "answering_hours": 4.21,
+  "answering_hours": 4.48,
   "output_tokens": {
-   "mean": 14410,
-   "median": 5336,
-   "longest": 100103
+   "mean": 15524,
+   "median": 5473,
+   "longest": 100087
   },
   "published_score_pct": 92.0,
   "published_used_same_questions": true,
@@ -58,6 +65,13 @@
    "same_verdict": 174,
    "right_when_published": 161,
    "right_here": 162
+  },
+  "median_writing_tok_s": 171.7,
+  "older_build_same_test": {
+   "build": "first patch on a development build after v0.10.0",
+   "right": 163,
+   "score_pct": 93.1,
+   "answering_hours": 4.21
   }
  }
 }
