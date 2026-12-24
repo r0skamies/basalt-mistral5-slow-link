@@ -1,4 +1,4 @@
-# Mistral 5 Nano on two GPUs, one in a slow slot
+# Fix for Mistral 5 Nano on two GPUs, when one in a slow PCIe slot
 
 An unofficial patch for [Basalt 0.11.0](https://github.com/jesdga95/basalt).
 
