@@ -1,39 +1,49 @@
 # Fix for Mistral 5 Nano on two GPUs when one is in a slow PCIe slot
 
-An unofficial patch for [Basalt 0.11.0](https://github.com/jesdga95/basalt).
+An unofficial patch for [Basalt 0.11.0](https://github.com/jesdga95/basalt) that makes a second GPU useful for NemoChonk Nano (Mistral 5 Nano, 95B), even in a slow slot.
 
-## The problem
+**TL;DR:** I have a bit of a wonky setup with uneven PCIe slots (4.0 x8 and 3.0 x2), and my second GPU did nothing for this model. With this patch it finally helps: I went from 110 to 194 tok/s in Basalt's speed test, and from 119 to 171 as a chat server.
 
-The model file is 59 GB and my two graphics cards have 32 GB together. Parts of the model stay in system RAM and move to the cards while it runs.
+## My problem
 
-One card sits in a PCIe 3.0 x2 slot, about 8 times slower than the other slot. Basalt's two-card mode splits the work about evenly, so the slow slot holds it back. Two cards were no faster than one.
+I have two RTX 5060 Ti 16GB cards and 64 GB of RAM. One card is stuck in the 3.0 x2 slot, which is about 8 times slower than the other. The model (a 59 GB file) doesn't fit in 32 GB of VRAM, so parts of it sit in RAM and keep moving over those slots.
 
-## The solution
+Basalt's two-card mode splits the work about evenly, so my slow slot held everything back. Two cards were no faster than the fast one alone, and long prompts took about five times as long to get going.
 
-The patch gives the slow slot less to carry:
+## What fixed it
 
-- **Writing:** model parts already on the slow card stay there, and the cards send each other about half as much data.
-- **Reading long prompts:** the fast card reads alone, then both cards write.
-- **Reading short additions to a chat:** read in small pieces, so little has to be fetched.
+Basically, giving the slow slot less to do:
 
-## The results
+- **While writing**, the experts already on the slow card stay put, and the bigger sums between the cards go in 16-bit instead of 32-bit.
+- **Long prompts** (5,000+ new tokens) are read by the fast card alone. Then both cards write.
+- **Short additions to a chat** are read in small windows, so there's not much to fetch.
 
-| | Official, one card | Official, two cards | **Patch, two cards** |
+## What I got
+
+| | Official, fast card alone | Official, two cards | **Patched, two cards** |
 |---|---|---|---|
-| Writing, conversation | 110 tokens/s | 105 tokens/s | **194 tokens/s** |
-| First word, 15,000-token prompt | 4.0 s | 22.5 s | 4.8 s |
-| First word, 59,000-token prompt | 11.4 s | 55.1 s | 11.8 s |
+| Writing, Basalt's speed test | 110 tok/s | 105 tok/s | **194 tok/s** |
+| Writing, chat server, thinking on | 119 tok/s | not measured | **171 tok/s** |
+| First token, 15K prompt | 3.97 s | 22.5 s | 4.75 s |
+| First token, 59K prompt | 11.41 s | 55.1 s | 11.83 s |
 
-Medians of five runs in Basalt's own speed test. As a chat server: 171 tokens/s, against 119 on one card. One card still starts long prompts slightly sooner.
+Did it get dumber? Doesn't look like it, but I only ran each benchmark once, at high effort:
 
-Quality held up. One run each gave **91.4% on GPQA Diamond** and **92.6% on LiveCodeBench v6**, within chance of the [published](https://github.com/ErwanLorteau/mistral-5-nano-benchmarks) 90.9% and 92.0%.
+| | Patched | [Published](https://github.com/ErwanLorteau/mistral-5-nano-benchmarks), Mistral's hosted model |
+|---|---|---|
+| GPQA Diamond | **91.4%** | 90.9% |
+| LiveCodeBench v6 | **92.6%** | 92.0% |
 
-## Before you use it
+## The catches
 
-- Claude (an AI model) wrote the patch and this page. A second AI model reviewed the patch. No person has read the code, and the Basalt project has not reviewed it.
-- Tested on one PC: 2 x RTX 5060 Ti 16 GB, overclocked, 150 W each, 64 GB of RAM.
-- Two-card mode reads no pictures and handles one request at a time.
-- Two [open findings](DETAILS.md#limits): a possible race in long reads, and a RAM estimate 192 MiB too low.
+- I didn't write the code myself: Claude did, and GPT-6.3 Astra reviewed it. No human has gone through it, and the Basalt project hasn't reviewed it. Use it at your own risk.
+- Two [known issues](DETAILS.md#limits) are still open: a possible race in long reads (no effect seen so far), and a RAM estimate that is 192 MiB too low.
+- One card alone still starts answering long prompts a bit sooner.
+- You need plenty of RAM: about 6 GiB of my 64 GB was left.
+- Two-card mode does one request at a time and no images.
+- My cards are overclocked and limited to 150 W. Memory settings varied a bit between setups, and official two-card mode used an INT8 KV cache instead of FP8.
+
+## Use it
 
 ```sh
 git clone https://github.com/jesdga95/basalt && cd basalt
@@ -43,7 +53,9 @@ git apply /path/to/basalt-0.11.0-mistral5-unequal-links.patch
 
 Then build it, set the variables and list the fast card first, as shown in [COMMANDS.md](COMMANDS.md).
 
-[Full results and checks](DETAILS.md) · [Logs](results/) · [First version](older-build/README.md)
+**Quant:** MXFP4, from [jesdga/Mistral-5-Nano-Basalt](https://huggingface.co/jesdga/Mistral-5-Nano-Basalt). The experts are Mistral's own released 4-bit weights, unchanged. Attention and the output head are MXFP8.
+
+**More:** [full results and checks](DETAILS.md) · [logs](results/) · [first version of the patch](older-build/README.md)
 
 ## Licence
 
