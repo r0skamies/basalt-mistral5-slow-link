@@ -64,7 +64,7 @@ One card gave the first token sooner on every prompt. On the two longer prompts,
 ## Hardware and software
 
 - 2 x RTX 5060 Ti 16 GB: one on PCIe 4.0 x8, which also runs the desktop, and one on PCIe 3.0 x2. No direct card-to-card transfer.
-- Both cards were **overclocked** (core +350 MHz, memory +4400 MHz) and limited to 150 W each. The logs show a memory clock of 16,001 MHz. There are no stock-clock results for comparison.
+- Both cards were **overclocked** (core offset +350 MHz, memory offset +4400 MT/s, which is about +2200 MHz in `nvidia-smi`) and limited to 150 W each. The logs show a memory clock of 16,001 MHz. There are no stock-clock results for comparison.
 - Ryzen 7 5700X, 64 GB DDR4-3600, Linux, NVIDIA driver 620.85.02, CUDA toolkit 13.5.37
 - Basalt commit `bba3adc26ea5d5b5ad015f1b0e5505b1e4b463bd`, a development build after v0.10.0
 - `Mistral-5-Nano-Preview-MXFP4.basalt` from [jesdga/Mistral-5-Nano-Basalt](https://huggingface.co/jesdga/Mistral-5-Nano-Basalt), 59.2 GB, not included here

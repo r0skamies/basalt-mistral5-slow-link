@@ -4,7 +4,7 @@
 
 Model file: `Mistral-5-Nano-Preview-MXFP4.basalt` from `jesdga/Mistral-5-Nano-Basalt` on Hugging Face, SHA-256 `a4112e8130f4ac34979a4e3b41ef93327786e5cb85a8ccc64d8a25a653fcc200`.
 
-GPU 1 is the card on PCIe 4.0 x8, which also runs the desktop. GPU 0 is the card on PCIe 3.0 x2. Both were limited to 150 W, with a core offset of +350 MHz and a memory offset of +4400 MHz set through NVIDIA's NVML interface.
+GPU 1 is the card on PCIe 4.0 x8, which also runs the desktop. GPU 0 is the card on PCIe 3.0 x2. Both were limited to 150 W, with a core offset of +350 MHz and a memory offset of +4400 MT/s (about +2200 MHz in `nvidia-smi`) set through NVIDIA's NVML interface.
 
 ## Build
 
